@@ -110,6 +110,7 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   for (let i = 0; i < 2; i++) await click('alloc', {kind: 'bets', z: '6', d: '1'});
   await click('card-effect-done');
   await click('card-category', {group: 'prep'});
+  assert.match(app.markup, /상대가 이전 라운드 중 하나에 어떤 작전카드를 냈는지 조회\. 즉시확인\./);
   await click('card', {t: 'reload'});
   assert.match(app.markup, /id="turn-title"[^>]*>카드 3장 제출/);
   assert.match(app.markup, /data-act="card-back"[^>]*>뒤로/);
