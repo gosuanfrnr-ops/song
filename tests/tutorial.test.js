@@ -1,72 +1,112 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mountTutorial} from '../public/tutorial/app.js';
+import {setImmediate} from 'node:timers/promises';
 
-test('guided first round reveals chip calculations and the second-round board', async t => {
-  const root = {
-    addEventListener(type, listener) { this[type] = listener; },
-    querySelector(selector) { this.focusTarget = selector; return null; },
+test('tutorial uses the match screen, teaches all cards and advances to the real round-two board', async t => {
+  const uiElement = () => ({
+    listeners: {},
+    addEventListener(type, handler) { this.listeners[type] = handler; },
+    focus() {},
+    scrollIntoView() {},
+  });
+  const app = {
+    ...uiElement(),
+    set innerHTML(markup) {
+      this.markup = markup;
+      this.controls = [...markup.matchAll(/<button ([^>]+)>/g)].map(([, attrs]) => ({
+        attrs, dataset: Object.fromEntries([...attrs.matchAll(/data-(\w+)="([^"]+)"/g)].map(([, key, value]) => [key, value])),
+        disabled: /\bdisabled\b/.test(attrs),
+        classList: {add() {}}, focus() {}, scrollIntoView() {}, querySelector() { return null; },
+      }));
+    },
+    querySelector(selector) {
+      const attrs = [...selector.matchAll(/\[([^\]]+)\]/g)].map(([, attr]) => attr);
+      return this.controls.find(button => attrs.every(attr => button.attrs.includes(attr))) ?? null;
+    },
+    querySelectorAll() { return this.controls; },
   };
-  function click(action, isCard = false) {
-    const button = {dataset: {action}, classList: {contains: name => isCard && name === 'op-card'}};
-    return root.click({target: {closest: () => button}});
+  const dialog = {
+    ...uiElement(), open: false,
+    querySelector() { return uiElement(); },
+    showModal() { this.open = true; },
+    close() { this.open = false; this.listeners.close(); },
+  };
+  const help = uiElement();
+  const setGlobal = (name, value) => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, {configurable: true, value});
+    t.after(() => previous ? Object.defineProperty(globalThis, name, previous) : delete globalThis[name]);
+  };
+  setGlobal('document', {
+    querySelector: selector => ({'#app': app, '#lesson-dialog': dialog, '#lesson-help': help}[selector]),
+    querySelectorAll: () => [],
+  });
+  setGlobal('location', new URL('https://example.test/tutorial/'));
+  setGlobal('fetch', () => assert.fail('Tutorial must not send room requests'));
+
+  await import('../public/app.js');
+  for (let i = 0; i < 30 && !dialog.open; i++) await setImmediate();
+  assert.ok(dialog.open);
+  assert.match(app.markup, /class="board tactical-scene"/);
+  assert.match(app.markup, /class="zonegrid"/);
+  assert.match(dialog.innerHTML, /격발 위치 선택/);
+
+  function tab(tab) {
+    dialog.listeners.click({target: {closest: selector => selector === '[data-tab]' ? {dataset: {tab}} : null}});
   }
-  const goal = action => {
-    assert.deepEqual([...root.innerHTML.matchAll(/data-goal data-action="([^"]+)"/g)].map(([, value]) => value), action ? [action] : []);
-  };
-  mountTutorial(root);
+  tab('rules');
+  assert.match(dialog.innerHTML, /발동 순서/);
+  assert.match(dialog.innerHTML, /공개되는 정보/);
+  tab('cards');
+  assert.equal((dialog.innerHTML.match(/<details>/g) ?? []).length, 10);
+  assert.equal((dialog.innerHTML.match(/<b>예시<\/b>/g) ?? []).length, 10);
+  assert.match(dialog.innerHTML, /대비·도박 카드는 조회할 수 없습니다/);
+  tab('guide');
 
-  goal('aim');
-  await click('submit');
-  goal('aim');
-  await click('aim');
-  goal('lock');
-  await click('lock');
-  goal('bounty');
-  assert.match(root.innerHTML, /class="op-card-meta">작전<span>/);
+  function enabled() {
+    const controls = app.controls.filter(control => !control.disabled);
+    assert.equal(controls.length, 1);
+    return controls[0];
+  }
+  async function click(action, data = {}) {
+    if (dialog.open) dialog.close();
+    const control = enabled();
+    assert.equal(control.dataset.act, action);
+    for (const [key, value] of Object.entries(data)) assert.equal(control.dataset[key], value);
+    await app.listeners.click({target: {closest: () => control}});
+  }
+
+  await click('zone', {z: '3'});
+  await click('shot');
+  assert.match(app.markup, /RED · 비밀 작전/);
+  assert.equal((app.markup.match(/class="op-card-art"/g) ?? []).length, 15);
 
   let finishFlip;
   t.mock.method(globalThis.Target180Cards, 'flip', () => new Promise(resolve => { finishFlip = resolve; }));
-  const selection = click('bounty', true);
-  goal('bounty');
-  await click('bounty', true);
+  const choose = click('card', {t: 'bounty'});
+  assert.doesNotMatch(app.markup, /현상금 조작 · 효과 설정/);
   finishFlip();
-  await selection;
-  goal('raise');
+  await choose;
+  assert.match(app.markup, /현상금 조작 · 효과 설정/);
   t.mock.restoreAll();
   t.mock.method(globalThis.Target180Cards, 'flip', async () => {});
 
-  await click('raise');
-  await click('raise');
-  goal('raise');
-  await click('raise');
-  goal('positive');
-  await click('positive', true);
-  await click('stake');
-  goal('stake');
-  await click('stake');
-  goal('reload');
-  await click('reload', true);
-  goal('grant');
-  await click('grant');
-  goal('submit');
-  await click('submit');
+  for (let i = 0; i < 3; i++) await click('alloc', {kind: 'mods', z: '3', d: '1'});
+  await click('card', {t: 'positive'});
+  for (let i = 0; i < 2; i++) await click('alloc', {kind: 'bets', z: '6', d: '1'});
+  await click('card', {t: 'reload'});
+  await click('alloc', {kind: 'grant', z: '3', d: '-1'});
+  await click('plan');
+  assert.match(app.markup, /우리 팀 비밀 정산/);
+  assert.match(app.markup, /사격 양수칩 \/ 음수칩<\/td><td>10 \/ 3/);
+  assert.match(dialog.innerHTML, /최종 양수 17개, 음수 8개/);
+  assert.match(dialog.innerHTML, /공개 획득 칩 17개/);
 
-  goal('next');
-  assert.equal(root.focusTarget, '#lesson-result-title');
-  assert.match(root.innerHTML, /기본 \+4점 \+ 내 조작 3점 \+ 상대 조작 6점 = <b>\+13점/);
-  assert.match(root.innerHTML, /양수 10개와 음수 3개/);
-  assert.match(root.innerHTML, /5 시작 \+ 10 사격 − 2 베팅 \+ 4 적중/);
-  assert.match(root.innerHTML, /음수 8개/);
-  assert.match(root.innerHTML, /순점수 \+9점/);
-  assert.match(root.innerHTML, /공개 지급량은 17개/);
   await click('next');
-
-  goal();
-  assert.equal(root.focusTarget, '#lesson-next-title');
-  assert.match(root.innerHTML, /<small>4번<\/small><strong>\+12<\/strong>/);
-  assert.match(root.innerHTML, /<small>9번<\/small><strong>\?<\/strong>/);
-  assert.match(root.innerHTML, /내 격발 2발/);
-  assert.match(root.innerHTML, /양수 17개/);
-  assert.match(root.innerHTML, /href="\/solo\/">솔로 플레이 시작/);
+  assert.match(app.markup, /R2\/5 · 격발 위치 지정/);
+  assert.match(app.markup, /<small>4번<\/small>\+12/);
+  assert.match(app.markup, /<small>9번<\/small>\?/);
+  assert.match(app.markup, /이번 사격 2발/);
+  assert.match(dialog.innerHTML, /2라운드 · 바뀐 공용 보드/);
+  assert.ok(app.controls.every(control => control.disabled));
 });
