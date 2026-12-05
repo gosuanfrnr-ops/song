@@ -1,0 +1,35 @@
+{
+  "name": "target180-online",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "GameRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "GameRoom"
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "adhd.bid",
+      "custom_domain": true
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+.op-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 128px), 1fr));
+  gap: 10px;
+}
+
+.op-card-group { margin: 14px 0 18px; }
+.op-card-group h4 { margin: 0 0 8px; font-size: 16px; }
+
+.op-card-grid button.op-card {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 156px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  perspective: 720px;
+}
+
+.op-card-grid button.op-card:disabled { opacity: .56; }
+.op-card-grid button.op-card[aria-pressed="true"] { opacity: 1; }
+.op-card-turn, .op-card-editor { --card-color: #9ed9bc; --card-fill: #1c3129; }
+.op-card-turn[data-group="prep"], .op-card-editor[data-group="prep"] { --card-color: #9bc8ff; --card-fill: #1d3047; }
+.op-card-turn[data-group="bet"], .op-card-editor[data-group="bet"] { --card-color: #f0c46e; --card-fill: #3c2d1b; }
+
+.op-card-turn {
+  display: grid;
+  min-height: 100%;
+  transform-style: preserve-3d;
+}
+
+.op-card-front, .op-card-back {
+  grid-area: 1 / 1;
+  display: grid;
+  min-height: 156px;
+  padding: 10px;
+  border: 2px solid var(--card-color);
+  border-radius: 10px;
+  background: var(--card-fill);
+  backface-visibility: hidden;
+}
+
+.op-card-front { grid-template-rows: auto auto auto 1fr; gap: 6px; }
+.op-card-meta { display: flex; justify-content: space-between; gap: 4px; color: var(--card-color); font-size: 11px; }
+.op-card-art {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: #1118;
+  color: var(--card-color);
+  font-size: 27px;
+  line-height: 1;
+}
+
+.op-card-art[data-type="spy"] { width: 55px; border-radius: 75% 20%; transform: rotate(-10deg); }
+.op-card-art[data-type="bounty"], .op-card-art[data-type="vest"] { border-radius: 10px; }
+.op-card-front > strong { margin: 0; font-size: 15px; line-height: 1.25; }
+.op-card-desc { font-size: 12px; line-height: 1.35; font-weight: 400; }
+.op-card-back { place-items: center; transform: rotateY(180deg); color: var(--card-color); font-size: 34px; font-weight: 800; }
+.op-card:hover:not(:disabled) .op-card-front, .op-card[aria-pressed="true"] .op-card-front { box-shadow: inset 0 0 0 2px var(--card-color); }
+.op-card:focus-visible { outline: 2px solid var(--card-color, #fff); outline-offset: 2px; }
+.op-card-editor.panel, .op-card-editor.slot { border-color: var(--card-color); }
+.op-card-editor [tabindex="-1"] { scroll-margin-block-start: 16px; }
