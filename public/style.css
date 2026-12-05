@@ -13,37 +13,18 @@
 }
 
 .home-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(112px, 34%);
-  align-items: center;
-  gap: clamp(12px, 4vw, 48px);
-  margin-bottom: clamp(12px, 2vw, 22px);
-  padding: clamp(18px, 5vw, 56px);
+  margin: 0 0 clamp(12px, 2vw, 22px);
+  overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 20px;
-  background: linear-gradient(115deg, #17241d, #2a3930);
+  border-radius: clamp(12px, 2vw, 20px);
+  background: #101722;
 }
 
-.home-hero h1 {
-  margin: 0;
-  font-size: clamp(30px, 7.2vw, 86px);
-  font-weight: 850;
-  letter-spacing: -.045em;
-  line-height: 1;
-}
-
-.home-hero h1 span { color: var(--gold); }
-
-.home-board {
+.home-hero img {
   display: block;
   width: 100%;
-  fill: #4a6051;
-  stroke: #2a3930;
-  stroke-width: 3;
-  stroke-linejoin: round;
+  height: auto;
 }
-
-.home-board-highlight { fill: var(--gold); }
 
 .home-menu {
   display: grid;
@@ -71,6 +52,12 @@
   min-height: 120px;
   border-color: #867654;
   background: #303827;
+}
+
+.home-menu .home-card-tutorial {
+  grid-column: 1 / -1;
+  min-height: 64px;
+  border-color: #867654;
 }
 
 .home-card strong,

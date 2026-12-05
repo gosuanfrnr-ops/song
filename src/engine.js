@@ -47,4 +47,4 @@ let shielded=[...new Set(all.filter(c=>effect(c)==='vest').map(c=>c.z))], shots=
 function advance(s,h){s.history.push(h);s.teams=h.rows.map(r=>cp(r.end));s.board=h.next.slice();s.round++;s.choices=[null,null];s.plans=[null,null];s.pending=[null,null];s.spy=[[],[]];s.phase=s.round>s.total?'end':'public';if(s.phase==='end')s.round=s.total;return s}
 
 
-export {CARDS,SEQ,CARD_GROUPS,ACTION_TARGETS,TYPES,Z,cp,sum,net,isBet,validZ,available,remaining,feasible,mandatory,initialBoard,fresh,bulletCount,display,spyAnswer,betCap,validAlloc,validChoice,validate,settle};
+export {CARDS,SEQ,CARD_GROUPS,ACTION_TARGETS,TYPES,Z,cp,sum,net,isBet,validZ,available,remaining,feasible,mandatory,initialBoard,fresh,bulletCount,display,spyAnswer,betCap,validAlloc,validChoice,validate,settle,advance};

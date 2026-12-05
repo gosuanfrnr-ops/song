@@ -2,7 +2,7 @@
   const groups = {
     prep: {label: '대비', types: ['spy', 'secret', 'reload']},
     bet: {label: '도박', types: ['positive', 'negative']},
-    action: {label: '작전카드', types: ['counter', 'bounty', 'swap', 'reverse', 'vest']},
+    action: {label: '작전', types: ['counter', 'bounty', 'swap', 'reverse', 'vest']},
   };
   const art = {
     spy: ['◉', '지난 라운드에 상대가 작전카드를 냈는지 조회'],

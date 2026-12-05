@@ -14,6 +14,7 @@ function enter(r){code=r.code;store(r.key);location.assign('/room/?room='+code)}
 function inviteURL(t){return location.origin+'/join/?room='+code+'#'+t}function boardURL(){return location.origin+'/board/?room='+code}
 function home() {
   const cards = [
+    {url: '/tutorial/', title: '튜토리얼', detail: '안내를 따라 1라운드 연습', tutorial: true},
     {url: '/solo/', title: '솔로 플레이', detail: '봇 상대 연습', featured: true},
     {url: '/multi/', title: '멀티플레이', detail: '온라인 1대1~5대5', featured: true},
     {url: '/gm/', title: 'GM 모드', detail: 'GM이 진행하는 경기'},
@@ -22,13 +23,12 @@ function home() {
   ];
 
   app.innerHTML = `
-    <div class="home-hero">
-      <h1>TARGET <span>180°</span></h1>
-      ${homeBoard()}
-    </div>
+    <h1 class="home-hero">
+      <img src="/main-hero.png" width="1672" height="941" alt="TARGET 180°" fetchpriority="high">
+    </h1>
     <nav class="home-menu" aria-label="게임 메뉴">
-      ${cards.map(({url, title, detail, featured}) => `
-        <a class="home-card${featured ? ' home-card-featured' : ''}" href="${url}">
+      ${cards.map(({url, title, detail, featured, tutorial}) => `
+        <a class="home-card${featured ? ' home-card-featured' : ''}${tutorial ? ' home-card-tutorial' : ''}" href="${url}">
           <span class="home-card-copy">
             <strong>${title}</strong>
             ${detail ? `<small>${detail}</small>` : ''}
@@ -53,13 +53,6 @@ function boardWedge(zone) {
   ];
 
   return `M${point(inner, start)} L${point(outer, start)} A${outer} ${outer} 0 0 1 ${point(outer, end)} L${point(inner, end)} A${inner} ${inner} 0 0 0 ${point(inner, start)} Z`;
-}
-
-function homeBoard() {
-  const wedges = Array.from({length: BOARD_ZONES}, (_, zone) =>
-    `<path d="${boardWedge(zone)}"${zone === 4 ? ' class="home-board-highlight"' : ''}/>`
-  ).join('');
-  return `<svg class="home-board" viewBox="12 38 316 166" aria-hidden="true" focusable="false">${wedges}</svg>`;
 }
 
 function boardSvg(a,pick){if(!a)return '';const center=BOARD_CENTER,mid=115,origin=[170,304],active=pick>=0?pick:4;const zoneMid=(i,r=mid)=>{let t=Math.PI+(i+.5)*Math.PI/10;return [center[0]+r*Math.cos(t),center[1]+r*Math.sin(t)]};const zoneOuter=(i,r=186)=>{let t=Math.PI+(i+.5)*Math.PI/10;return [center[0]+r*Math.cos(t),center[1]+r*Math.sin(t)]};const targetIcon=(i,label)=>{let [x,y]=zoneOuter(i),k=i%5;if(k===0)return `<g class="target-icon" transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><rect x="-11" y="-16" width="22" height="32" rx="3" fill="#25343d" stroke="#7aa0b3"/><rect x="-6" y="-10" width="5" height="5" fill="#ffd87b"/><rect x="1" y="-10" width="5" height="5" fill="#ffd87b"/><rect x="-6" y="-2" width="5" height="5" fill="#ffd87b"/><rect x="1" y="-2" width="5" height="5" fill="#ffd87b"/><title>${label}</title></g>`;if(k===1)return `<g class="target-icon" transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><circle r="9" fill="#22303a" stroke="#83a6b6"/><path d="M-7 1 Q0 -8 7 1" fill="none" stroke="#ffd27a"/><title>${label}</title></g>`;if(k===2)return `<g class="target-icon" transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><rect x="-10" y="-4" width="20" height="8" rx="3" fill="#5c4730" stroke="#dcb16b"/><circle cx="-4" cy="6" r="3" fill="#dcb16b"/><circle cx="4" cy="6" r="3" fill="#dcb16b"/><title>${label}</title></g>`;if(k===3)return `<g class="target-icon" transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><path d="M-9 7 L0 -10 L9 7 Z" fill="#293842" stroke="#7aa0b3"/><circle cy="0" r="3" fill="#ffd87b"/><title>${label}</title></g>`;return `<g class="target-icon" transform="translate(${x.toFixed(2)} ${y.toFixed(2)})"><circle cx="0" cy="-4" r="4" fill="#c8d2d9"/><rect x="-3.5" y="0" width="7" height="10" rx="2" fill="#495f6f"/><title>${label}</title></g>`};let zonesSvg='';for(let i=0;i<BOARD_ZONES;i++){let v=zoneMid(i,mid),n=zoneMid(i,170),x=a[i];zonesSvg+=`<path data-zone="${i}" d="${boardWedge(i)}" fill="${x===null?'#3f3349':x<0?'#6f3c46':x>=7?'#7b6232':'#27454f'}" stroke="${active===i?'#ffe2a3':'#0d151d'}" stroke-width="${active===i?3:1.5}"/><text x="${v[0].toFixed(2)}" y="${(v[1]+6).toFixed(2)}" text-anchor="middle" font-size="16" font-weight="bold" fill="#f5eee0">${x===null?'?':x}</text><text x="${n[0].toFixed(2)}" y="${(n[1]+4).toFixed(2)}" text-anchor="middle" font-size="10" fill="#c2cfcc">${i+1}</text>`}let icons=SCENE_TARGETS.map((label,i)=>targetIcon(i,label)).join('');let [mx,my]=zoneMid(active,178);let zoomLabel=SCENE_TARGETS[active];return `<div class="board tactical-scene" data-active="${active}"><svg viewBox="0 0 340 340" role="img" aria-label="10구역 저격 보드"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#16222e"/><stop offset="100%" stop-color="#0f171d"/></linearGradient></defs><rect width="340" height="340" fill="url(#sky)"/><g opacity=".45"><path d="M24 58 H128 V94 H24 Z" fill="#25323b"/><path d="M150 36 H236 V102 H150 Z" fill="#202b35"/><path d="M248 62 H318 V106 H248 Z" fill="#25323b"/><path d="M34 128 H112 V154 H34 Z" fill="#1a252d"/><path d="M126 120 H212 V154 H126 Z" fill="#21303a"/><path d="M228 132 H308 V156 H228 Z" fill="#1b2831"/><path d="M20 164 H320" stroke="#2f4150" stroke-width="5"/><path d="M64 166 V118 M170 166 V108 M270 166 V114" stroke="#465869" stroke-width="2" opacity=".7"/></g><g class="scene-targets">${icons}</g><g class="scope-board">${zonesSvg}<circle cx="${center[0]}" cy="${center[1]}" r="9" fill="none" stroke="#d1bf90"/><path d="M${center[0]-16} ${center[1]}H${center[0]+16} M${center[0]} ${center[1]-16}V${center[1]+16}" stroke="#d1bf90"/></g><g class="scene-bullet" data-role="bullet"><circle cx="${mx.toFixed(2)}" cy="${my.toFixed(2)}" r="7" fill="#f3d9a4" stroke="#fff6df"/><path d="M${(mx-2).toFixed(2)} ${(my-9).toFixed(2)} L${(mx+2).toFixed(2)} ${(my-9).toFixed(2)} L${(mx+1).toFixed(2)} ${(my-15).toFixed(2)} L${(mx-1).toFixed(2)} ${(my-15).toFixed(2)} Z" fill="#f3d9a4"/></g><g class="scene-aim" data-role="aim-line"><line x1="${origin[0]}" y1="${origin[1]}" x2="${mx.toFixed(2)}" y2="${my.toFixed(2)}" stroke="#dfc38a" stroke-width="2" stroke-dasharray="5 5" opacity=".9"/></g><g class="scene-roof"><rect x="50" y="280" width="240" height="48" rx="8" fill="#20262d" stroke="#44515d"/><rect x="62" y="292" width="216" height="18" rx="4" fill="#2d3943"/><circle cx="86" cy="304" r="8" fill="#44515d"/><circle cx="102" cy="304" r="8" fill="#44515d"/><rect x="215" y="289" width="48" height="26" rx="4" fill="#151b20" stroke="#586774"/></g><g class="scene-sniper" data-role="rifle"><circle cx="158" cy="304" r="9" fill="#c6ced5"/><rect x="147" y="308" width="28" height="9" rx="4" fill="#5a6977"/><rect x="166" y="300" width="36" height="5" rx="2" fill="#8da2b1"/><rect x="191" y="297" width="20" height="3" rx="1.5" fill="#7b8e9a"/><circle cx="171" cy="299" r="3" fill="#2d3740"/></g><g class="zoom-box" data-role="zoom"><circle cx="286" cy="244" r="34" fill="#111920" stroke="#d7bf88" stroke-width="3"/><circle cx="286" cy="244" r="27" fill="#1e2d36" stroke="#6b8593"/><g transform="translate(286 244)">${targetIcon(active,zoomLabel).replace(/<g class="target-icon"[^>]*>/,'').replace('</g>','')}</g><text x="286" y="285" text-anchor="middle" fill="#f1eee3" font-size="11">${active+1}번 · ${zoomLabel}</text></g><text x="170" y="20" text-anchor="middle" fill="#cbd7d7" font-size="11" letter-spacing="2">TOP VIEW SNIPER FIELD</text></svg><div class="scene-hint">커서를 움직이면 총구와 탄두가 1~10 구역을 따라 움직입니다.</div></div>`}
