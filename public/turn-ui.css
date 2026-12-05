@@ -1,0 +1,88 @@
+.turn-board {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 2 / 1;
+  margin: 10px auto;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #101a20;
+  container-type: inline-size;
+}
+
+.turn-board-arc {
+  position: absolute;
+  inset: 5% 3% 7%;
+  border: 1px solid #719199;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: repeating-conic-gradient(from -90deg at 50% 100%, #162831cc 0deg 17.5deg, #55737c 17.5deg 18deg);
+  opacity: .88;
+}
+
+.turn-board ol { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; }
+.turn-point {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+  min-width: 30px;
+  padding: 2px 3px;
+  border-radius: 5px;
+  border: 1px solid #55737c;
+  background: #101a20;
+  text-align: center;
+  line-height: 1.05;
+}
+
+.turn-point small { display: block; white-space: nowrap; color: #c8d7d9; font-size: clamp(9px, 2.6cqw, 14px); }
+.turn-point b { display: block; color: #bce6cf; font-size: clamp(13px, 4.5cqw, 25px); font-variant-numeric: tabular-nums; }
+.turn-point-negative b { color: #ffb4bb; }
+.turn-point-hidden b { color: #d5cdfb; }
+.turn-point-picked { border-color: #f4d994; outline: 2px solid #f4d994; z-index: 1; }
+.turn-point-picked b { color: #f4d994; }
+.turn-board-angle { position: absolute; bottom: 10%; left: 50%; transform: translateX(-50%); color: #c6d8db; font-weight: 750; letter-spacing: 1px; }
+
+.turn-categories { display: grid; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.turn-categories button { min-width: 0; padding-inline: 5px; }
+.turn-categories [aria-pressed="true"] { color: #201d14; background: var(--gold); border-color: var(--gold); }
+.turn-hand { display: grid; gap: 6px; list-style: none; padding: 0; }
+.turn-hand li { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.turn-pages { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px; }
+
+.turn-dialog {
+  width: min(calc(100% - 20px), 640px);
+  max-height: 90dvh;
+  border: 1px solid var(--gold);
+  border-radius: 14px;
+  padding: 0;
+  color: var(--ink, var(--text));
+  background: var(--panel);
+  box-shadow: 0 16px 60px #0009;
+}
+
+.turn-dialog[open] { display: flex; flex-direction: column; }
+.turn-dialog::backdrop { background: #070b0cbb; }
+body:has(.turn-dialog[open]) { overflow: hidden; }
+.turn-dialog > header, .turn-dialog > footer { padding: 9px 12px; background: #141c21ed; }
+.turn-dialog > header { border-bottom: 1px solid var(--line); }
+.turn-dialog > header h3 { margin: 0; outline: none; }
+.turn-dialog > footer { display: flex; justify-content: flex-end; gap: 7px; border-top: 1px solid var(--line); }
+.turn-dialog-body { overflow-y: auto; padding: 10px 12px; }
+.turn-dialog .turn-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
+.turn-dialog .op-card-grid button.op-card, .turn-dialog .op-card-front, .turn-dialog .op-card-back { min-height: 106px; }
+.turn-dialog .op-card-front { gap: 3px; padding: 6px; }
+.turn-dialog .op-card-art { width: 26px; height: 26px; font-size: 17px; }
+.turn-dialog .op-card-desc { font-size: 11px; }
+.turn-summary { margin: 0 0 10px; padding-left: 22px; }
+.turn-summary li + li { margin-top: 4px; }
+
+@media (max-width: 680px) and (pointer: coarse) {
+  .turn-board { background-image: linear-gradient(#101a20aa, #101a20ee), url('./turn-art/shot.png'); background-size: 100% 100%, 140% auto; background-position: center top; background-repeat: no-repeat; }
+  .turn-dialog[data-group] { background-image: linear-gradient(#10192245, #101922de 65%), var(--turn-art); background-position: center top; background-size: cover; }
+  .turn-dialog[data-group="prep"] { --turn-art: url('./turn-art/prep.png'); }
+  .turn-dialog[data-group="action"] { --turn-art: url('./turn-art/action.png'); }
+  .turn-dialog[data-group="bet"] { --turn-art: url('./turn-art/bet.png'); }
+  .turn-dialog[data-group] .turn-dialog-body { padding-top: clamp(55px, 13dvh, 105px); }
+}

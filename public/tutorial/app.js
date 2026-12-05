@@ -60,16 +60,24 @@ export function createPractice() {
   return {view, apply, get report() { return report; }};
 }
 
-export function currentGuide(view, selected, draft) {
+export function currentGuide(view, selected, draft, panel, group) {
   if (view.round === 2) return 'complete';
   if (view.phase === 'choice') return selected === ownZone ? 'shot' : 'aim';
   if (view.phase === 'result') return 'result';
-  if (!draft.cards[0]) return 'bounty';
-  if (draft.cards[0].mods[ownZone] < 3) return 'raise';
-  if (!draft.cards[1]) return 'positive';
-  if (draft.cards[1].bets[rivalZone] < 2) return 'stake';
-  if (!draft.cards[2]) return 'reload';
-  return draft.grant[ownZone] === -1 ? 'plan' : 'grant';
+  if (!draft.cards[0]) return panel === 'group' && group === 'action' ? 'bounty' : 'actionGroup';
+  if (draft.cards[0].mods[ownZone] < 3) return panel === 'effect' ? 'raise' : panel === 'group' ? 'backGroup' : 'editBounty';
+  if (!draft.cards[1]) {
+    if (panel === 'effect') return 'finishEffect';
+    return panel === 'group' && group === 'bet' ? 'positive' : 'betGroup';
+  }
+  if (draft.cards[1].bets[rivalZone] < 2) return panel === 'effect' ? 'stake' : panel === 'group' ? 'backGroup' : 'editBet';
+  if (!draft.cards[2]) {
+    if (panel === 'effect') return 'finishEffect';
+    return panel === 'group' && group === 'prep' ? 'reload' : 'prepGroup';
+  }
+  if (panel === 'grant') return draft.grant[ownZone] === -1 ? 'finishGrant' : 'grant';
+  if (draft.grant[ownZone] !== -1) return panel === 'review' ? 'openGrant' : 'openReview';
+  return panel === 'review' ? 'plan' : 'openReview';
 }
 
 export function createTutorial(dialog, help) {
@@ -95,10 +103,10 @@ export function createTutorial(dialog, help) {
     dialog.querySelector('#lesson-title').focus();
   }
 
-  function guide(root, view, selected, draft) {
-    const nextStep = currentGuide(view, selected, draft);
+  function guide(root, view, selected, draft, panel, group) {
+    const nextStep = currentGuide(view, selected, draft, panel, group);
     const {selector, review: reviewSelector} = guideSteps[nextStep];
-    target = selector ? root.querySelector(selector) : null;
+    target = selector ? (panel ? root.querySelector(`.turn-dialog ${selector}`) : null) ?? root.querySelector(selector) : null;
     review = reviewSelector ? root.querySelector(reviewSelector) : null;
     for (const control of root.querySelectorAll('button[data-act]')) {
       if (control !== target) control.disabled = true;

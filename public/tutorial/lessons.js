@@ -7,6 +7,22 @@ export const guideSteps = {
     title: '4번 격발 확정', selector: 'button[data-act="shot"]',
     body: '<p><b>4번 격발 확정</b>을 누르세요. 양 팀은 상대가 고른 위치를 보지 못한 채 동시에 확정합니다.</p><p>작전 턴에는 격발 위치를 바꿀 수 없지만, 카드로 현상금을 바꾸거나 사격 효과를 막을 수 있습니다.</p>',
   },
+  actionGroup: {
+    title: '작전 카드 열기', selector: 'button[data-act="card-category"][data-group="action"]',
+    body: '<p><b>작전</b> 버튼을 눌러 카드를 펼치세요. 이번 라운드의 현상금과 상대 카드에 영향을 주는 카드입니다.</p>',
+  },
+  backGroup: {
+    title: '선택한 카드로 돌아가기', selector: 'button[data-act="card-back"]',
+    body: '<p><b>뒤로</b>를 눌러 선택한 카드의 설정을 다시 열 수 있습니다.</p>',
+  },
+  editBounty: {
+    title: '현상금 조작 이어서 설정', selector: 'button[data-act="card-edit"][data-j="0"]',
+    body: '<p>선택한 현상금 조작의 <b>효과 설정</b>을 열어 4번에 +3점을 지정하세요.</p>',
+  },
+  editBet: {
+    title: '데드풀 양수 이어서 설정', selector: 'button[data-act="card-edit"][data-j="1"]',
+    body: '<p>데드풀 양수의 <b>효과 설정</b>을 열어 7번에 칩 2개를 걸어주세요.</p>',
+  },
   bounty: {
     title: '작전 턴 · 첫 번째 카드', selector: 'button[data-act="card"][data-t="bounty"][data-j="-1"]',
     body: '<p>보유 카드에서 매 라운드 <b>정확히 3장</b>을 고릅니다. 초록색은 작전, 파란색은 대비, 금색은 도박입니다.</p><p>이번 사격을 유리하게 만들기 위해 <b>현상금 조작</b> 카드를 한 장 눌러보세요. 뒤집힌 다음 효과 설정이 열립니다.</p>',
@@ -14,6 +30,14 @@ export const guideSteps = {
   raise: {
     title: '현상금 조작 설정', selector: 'button[data-kind="mods"][data-z="3"][data-d="1"]',
     body: '<p><b>4번의 + 버튼을 세 번</b> 눌러 +3점을 지정하세요. 카드 한 장은 여러 구역에 양수와 음수를 섞어 배분할 수 있지만 절댓값 합계가 1~3점이어야 합니다.</p><p>이 카드의 조작은 <b>이번 사격 전에 적용</b>되고 이후 라운드 보드에도 이어집니다.</p>',
+  },
+  finishEffect: {
+    title: '카드의 효과 설정 완료', selector: 'button[data-act="card-effect-done"]',
+    body: '<p><b>설정 완료</b>를 눌러 카드를 덱에 두고 다음 카드를 고르세요.</p>',
+  },
+  betGroup: {
+    title: '도박 카드 열기', selector: 'button[data-act="card-category"][data-group="bet"]',
+    body: '<p><b>도박</b> 버튼을 눌러 데드풀 양수와 음수를 확인하세요.</p>',
   },
   positive: {
     title: '작전 턴 · 두 번째 카드', selector: 'button[data-act="card"][data-t="positive"][data-j="-1"]',
@@ -23,17 +47,33 @@ export const guideSteps = {
     title: '데드풀 양수 설정', selector: 'button[data-kind="bets"][data-z="6"][data-d="1"]',
     body: '<p>이 예제에서는 상대가 7번에 쏜다고 예상합니다. <b>7번의 + 버튼을 두 번</b> 눌러 양수칩 2개를 거세요.</p><p>맞힌 칩은 2배로 지급하고, 빗나간 칩은 소모합니다. 실전에서는 여러 후보에 나누어 걸 수도 있습니다.</p>',
   },
+  prepGroup: {
+    title: '대비 카드 열기', selector: 'button[data-act="card-category"][data-group="prep"]',
+    body: '<p><b>대비</b> 버튼을 누르세요. 시크릿·장전은 다음 라운드에 영향을 주고, 염탐은 이전 라운드의 작전을 조회합니다.</p>',
+  },
   reload: {
     title: '작전 턴 · 세 번째 카드', selector: 'button[data-act="card"][data-t="reload"][data-j="-1"]',
     body: '<p>대비 카드에서 <b>장전</b>을 선택하세요. 장전은 추가 설정 없이 다음 라운드에 새로 고를 한 구역으로 2발을 격발하는 효과입니다.</p><p>두 발의 점수는 합산하고 크랙을 한 번 적용합니다. 마지막 라운드에는 장전을 쓸 수 없습니다.</p>',
+  },
+  openReview: {
+    title: '제출 팝업 다시 열기', selector: 'button[data-act="card-review"]',
+    body: '<p><b>제출 검토</b>를 눌러 선택한 카드와 배분을 확인하세요.</p>',
+  },
+  openGrant: {
+    title: '카드 3장 확인', selector: 'button[data-act="open-grant"]',
+    body: '<p>세 번째 카드를 선택해서 제출 팝업이 열렸습니다. <b>현상금 배분 수정</b>을 눌러 다음 라운드 배분도 설정하세요.</p>',
   },
   grant: {
     title: '다음 라운드 현상금 배분', selector: 'button[data-kind="grant"][data-z="3"][data-d="-1"]',
     body: '<p>카드 3장과 별도로, 다음 라운드에 적용할 현상금을 무료로 배분할 수 있습니다. <b>4번의 − 버튼을 한 번</b> 눌러 −1점을 지정하세요.</p><p>양수·음수를 섞어 절댓값 합계 0~3점까지 가능합니다. 이번 사격에는 영향을 주지 않으며 최종 라운드에는 배분할 수 없습니다.</p>',
   },
+  finishGrant: {
+    title: '현상금 배분 완료', selector: 'button[data-act="grant-done"]',
+    body: '<p><b>설정 완료</b>를 누르면 제출 팝업으로 돌아갑니다.</p>',
+  },
   plan: {
     title: '작전 및 배분 확정', selector: 'button[data-act="plan"]',
-    body: '<p>현상금 조작 +3, 7번 양수칩 2개, 장전, 다음 라운드 4번 −1이 준비됐습니다. <b>작전 및 배분 확정</b>을 누르세요.</p><p>양 팀이 확정하면 카드를 정해진 순서대로 적용하고 사격과 베팅을 정산합니다.</p>',
+    body: '<p>현상금 조작 +3, 7번 양수칩 2개, 장전, 다음 라운드 4번 −1이 준비됐습니다. <b>제출</b>을 누르세요.</p><p>양 팀이 확정하면 카드를 정해진 순서대로 적용하고 사격과 베팅을 정산합니다.</p>',
   },
   result: {
     title: '라운드 정산 읽는 법', selector: 'button[data-act="next"]', review: '[data-match-report]',

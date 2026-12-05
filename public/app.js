@@ -1,8 +1,11 @@
 import {CARDS,ACTION_TARGETS,TYPES,Z,cp,sum,isBet,available,validAlloc} from './engine.js';
 import './card-ui.js';
+import './turn-ui.js';
 const operationCards = globalThis.Target180Cards;
+const turnUI = globalThis.Target180Turn;
 let cardFlipPending = false;
 let tutorial = null;
+let turnPanel = null, turnGroup = 'action', turnIndex = 0, turnPage = 0, grantReturn = null;
 const $=s=>document.querySelector(s), app=$('#app'), phaseLabel={lobby:'대기실',choice:'격발 위치 지정',cards:'작전 턴',result:'라운드 정산',end:'경기 종료'}, name=t=>CARDS[t]?.[0]||'미지정', team=i=>i===0?'RED':'BLUE', cl=i=>i===0?'r':'b';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=n=>n>0?'+'+n:String(n);const integer=v=>v===''?undefined:Number(v);const btn=(a,t,attrs='',cls='')=>`<button class="${cls}" data-act="${a}" ${attrs}>${t}</button>`;const link=(u,t,cls='button')=>`<a class="${cls}" href="${esc(u)}">${t}</a>`;const opts=(a,v)=>a.map(([x,t])=>`<option value="${esc(x)}" ${String(x)===String(v)?'selected':''}>${esc(t)}</option>`).join('');const zones=[['','선택'],...Array.from({length:10},(_,i)=>[i,(i+1)+'번'])];const select=(field,a,v,j)=>`<select id="card-${j}-${field}" data-field="${field}" data-j="${j}">${opts(a,v)}</select>`;
 const qs=new URLSearchParams(location.search), path=location.pathname.replace(/\/$/,'')||'/';let code=(qs.get('room')||'').toUpperCase(),key='',state=null,ws=null,busy=false,editTeam=0,selected=-1,drafts={},lastStage='',rev=-1,pollTimer=null,retryTimer=null;
@@ -40,30 +43,6 @@ function home() {
 }
 function createUI(mode){app.innerHTML=`<div class="panel"><div class="eyebrow">${mode==='gm'?'GM CONTROL':'MULTIPLAYER'}</div><h1>경기방 만들기</h1><p class="muted">${mode==='gm'?'GM이 비밀 작전을 입력하거나 팀에게 초대 링크를 보내 진행합니다.':'RED 전술대장으로 입장합니다. BLUE와 나머지 팀원을 초대하세요.'}</p><form id="create"><label>이름</label><input name="name" required maxlength="24" placeholder="${mode==='gm'?'GM':'RED 전술대장'}"><label>팀당 최대 인원</label><select name="size">${opts([1,2,3,4,5].map(n=>[n,n+'대'+n]),1)}</select><label>라운드</label><select name="total">${opts([1,2,3,4,5].map(n=>[n,n===5?'5라운드 · 정규전':n+'라운드 · 연습전']),5)}</select><p class="notice">초기 양수칩 5개 · 음수칩 5개 / V18.3</p><button class="primary full">방 만들기</button></form></div>`;$('#create').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{let f=new FormData(e.target);enter(await api('/api/create',{mode,name:f.get('name'),size:+f.get('size'),total:+f.get('total')},false))}catch(x){note(x.message,true)}finally{busy=false}}}
 function joinUI(){const inv=location.hash.slice(1);app.innerHTML=`<div class="panel"><h1>팀 참가</h1><form id="join"><label>방 코드</label><input name="code" maxlength="12" required value="${esc(code)}"><label>팀 초대 키</label><input name="invite" type="password" required value="${esc(inv)}"><label>참가자 이름</label><input name="name" maxlength="24" required><p class="muted">방장에게 받은 팀별 초대 링크를 열면 방 코드와 키가 자동으로 입력됩니다.</p><button class="primary full">입장</button></form>${code&&key?link('/room/?room='+code,'기존 참가자로 돌아가기'):''}</div>`;$('#join').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{let f=new FormData(e.target);code=String(f.get('code')).trim().toUpperCase();if(!/^[A-F0-9]{12}$/.test(code))throw Error('12자리 방 코드를 확인하세요.');enter(await api(endpoint('join'),{invite:f.get('invite'),name:f.get('name')},false))}catch(x){note(x.message,true)}finally{busy=false}}}
-// Portrait centers in the original illustration. The visible crop starts at y=124.
-const boardPortraits = [
-  [148, 474], [291, 382], [436, 313], [589, 274], [749, 247],
-  [925, 247], [1086, 274], [1238, 314], [1387, 382], [1530, 474],
-];
-
-function illustratedBoard(values, selectedZone) {
-  const targets = values.map((value, zone) => {
-    const [x, y] = boardPortraits[zone];
-    const hidden = value === null;
-    const selected = zone === selectedZone;
-    const displayValue = hidden ? '?' : fmt(value);
-    const spokenValue = hidden ? '은폐' : displayValue + '점';
-    return `<li class="board-target${selected ? ' board-target-selected' : ''}" style="--target-x:${(x / 1672 * 100).toFixed(2)}%;--target-y:${((y - 124) / 572 * 100).toFixed(2)}%">
-      <span class="board-score${hidden ? ' board-score-hidden' : value < 0 ? ' board-score-negative' : ''}" aria-hidden="true">${displayValue}</span>
-      <span class="board-sr-only">${zone + 1}번 현상금 ${spokenValue}${selected ? ', 선택됨' : ''}</span>
-    </li>`;
-  }).join('');
-  return `<figure class="board board-art">
-    <img class="board-art-image" src="/target-board.png" width="1672" height="941" alt="" decoding="async">
-    <ol class="board-targets" role="list" aria-label="구역별 현상금">${targets}</ol>
-  </figure>`;
-}
-
 function ownView(){return state?.gm?state.gm.teams[editTeam]:state?.own}function canEdit(){return state?.gm||state?.me?.captain}function getD(o){const k=state.round+':'+o.i;if(!drafts[k]){let saved;try{if(!tutorial)saved=JSON.parse(sessionStorage.getItem('draft:'+code+':'+k))}catch{};drafts[k]=saved||cp(o.draft)||{cards:[],grant:Z()};}let d=drafts[k];for(const q of o.locked||[]){let at=d.cards.findIndex(x=>x.id===q.id);if(at>=0)d.cards[at]=cp(q);else if(d.cards.length<3)d.cards.push(cp(q));else{let j=d.cards.findIndex(x=>!x.locked);if(j>=0)d.cards[j]=cp(q)}}return d}
 function saveD(o,d){if(tutorial)return;try{sessionStorage.setItem('draft:'+code+':'+state.round+':'+o.i,JSON.stringify(d))}catch{}}
 function validBase(o,cs){const n=cs.map(x=>x.t);return o.combos.some(c=>TYPES.every(t=>n.filter(x=>x===t).length<=c.filter(x=>x===t).length))}
@@ -72,7 +51,7 @@ function chipDisplay(o){return `<div class="row between"><div><span class="chip 
 function people(){return `<div class="grid">${[0,1].map(i=>`<div class="panel team${i}"><h3 class="${cl(i)}">${team(i)} ${state.members.filter(m=>m.team===i).length}/${state.size}</h3>${state.members.filter(m=>m.team===i).map(m=>`<div class="listitem">${esc(m.name)} ${m.captain?'<small>· 전술대장</small>':''}</div>`).join('')||'<p class="muted">입장 대기</p>'}</div>`).join('')}</div>`}
 function shareUI(){const a=state.invite?state.invite.map((t,i)=>[team(i)+' 팀 초대',inviteURL(t)]):state.teamInvite?[[team(state.me.team)+' 팀 초대',inviteURL(state.teamInvite)]]:[];if(state.me?.host)a.push(['공개판',boardURL()]);return a.length?`<div class="panel"><h3>초대 링크</h3>${a.map(([n,u])=>`<div class="row between listitem"><b>${n}</b>${btn('copy','복사',`data-url="${esc(u)}"`)}${n==='공개판'?`<a target="_blank" rel="noopener noreferrer" href="${esc(u)}">열기</a>`:''}</div>`).join('')}<small>팀 링크는 해당 팀에만 보내세요. 공개판은 TV에서 열면 됩니다.</small></div>`:''}
 function lobby(){return people()+shareUI()+`<div class="panel"><p>${state.mode==='gm'?'GM은 팀 참가자 없이 수동 진행할 수 있습니다.':'설정한 양 팀 인원이 모두 입장하면 방장이 시작합니다.'}</p>${state.me?.host?btn('start','경기 시작','','primary full'):'<p class="notice">방장의 시작을 기다리는 중</p>'}</div>`}
-function boardPublic(){return state.board?`<div class="panel"><div class="row between"><h2 data-match-board tabindex="-1">공용 현상금</h2><small>? = 양 팀 모두 은폐</small></div>${illustratedBoard(state.board,ownView()?.choice?.z??selected)}<div class="grid">${[0,1].map(i=>`<div class="${cl(i)}">${team(i)} · ${state.phase==='choice'?(state.choiceReady[i]?'격발 확정':'격발 대기'):(state.planReady[i]?'작전 확정':'작전 대기')}</div>`).join('')}</div></div>`:''}
+function boardPublic(){return state.board?`<div class="panel"><div class="row between"><h2 data-match-board tabindex="-1">공용 현상금</h2><small>? = 양 팀 모두 은폐</small></div>${turnUI.board(state.board,ownView()?.choice?.z??selected)}<div class="grid">${[0,1].map(i=>`<div class="${cl(i)}">${team(i)} · ${state.phase==='choice'?(state.choiceReady[i]?'격발 확정':'격발 대기'):(state.planReady[i]?'작전 확정':'작전 대기')}</div>`).join('')}</div></div>`:''}
 function choiceUI(o){if(!o)return '<div class="panel">공개판 · 비밀 격발 대기 중</div>';return `<div class="panel team${o.i}"><h2 class="${cl(o.i)}">${team(o.i)} · 격발 위치</h2>${chipDisplay(o)}<p class="muted">이번 사격 ${o.ammo}발 · 격발 확정 후 변경 불가</p>${o.choice?`<p class="notice">${o.choice.z+1}번 확정 · 상대를 기다립니다.</p>`:!canEdit()?'<p class="notice">전술대장이 격발을 선택합니다.</p>':`<div class="zonegrid">${state.board.map((v,i)=>btn('zone',`<small>${i+1}번</small>${v===null?'?':fmt(v)}`,`data-z="${i}"`,selected===i?'selected':'')).join('')}</div><hr>${btn('shot',selected<0?'격발 구역 선택':(selected+1)+'번 격발 확정',selected<0?'disabled':'','primary full')}`}</div>`}
 function allocUI(arr,kind,j,cap=3,abs=true,disabled=false){let n=arr.reduce((s,x)=>s+(abs?Math.abs(x):x),0);return `<div class="row between"><small>지정량 ${n}/${cap}</small>${btn('clear','초기화',`data-kind="${kind}" data-j="${j}" ${disabled?'disabled':''}`)}</div><div class="alloc">${arr.map((v,z)=>{let ok=delta=>!disabled&&(abs?n-Math.abs(v)+Math.abs(v+delta)<=cap:v+delta>=0&&n+delta<=cap);return `<div><small>${z+1}번 · ${state.board[z]===null?'?':fmt(state.board[z])}</small>${btn('alloc','+',`data-kind="${kind}" data-j="${j}" data-z="${z}" data-d="1" ${ok(1)?'':'disabled'}`)}<b class="${v>0?'good':v<0?'bad':''}">${fmt(v)}</b>${btn('alloc','−',`data-kind="${kind}" data-j="${j}" data-z="${z}" data-d="-1" ${ok(-1)?'':'disabled'}`)}</div>`}).join('')}</div>`}
 function fields(c,j,o) {
@@ -86,7 +65,8 @@ function fields(c,j,o) {
   if(t==='reload')return '<p>다음 라운드에 같은 구역으로 2발을 격발합니다.</p>';
 if(['reverse','swap','vest','secret','counter'].includes(t))x+=`<label>타겟 번호</label>${select('z',zones,c.z,j)}`;if(t==='swap')x+=`<label>교환 대상</label>${select('to',zones,c.to,j)}`;if(t==='counter')x+=`<label>저지할 카드</label>${select('target',[['','선택'],...TYPES.filter(t=>t!=='spy').map(t=>[t,name(t)])],c.target,j)}`;if(t==='bounty')x+=allocUI(c.mods,'mods',j);if(isBet(t))x+=allocUI(c.bets,'bets',j,Math.min(5,o.chips[t==='negative'?'neg':'pos']),false);return x}
 function cardLine(c){let x=name(c.t);if(c.r)x+=' · R'+c.r;if(c.z!==undefined)x+=' · '+(c.z+1)+'번';if(c.to!==undefined)x+=' ↔ '+(c.to+1)+'번';if(c.target)x+=' · '+name(c.target);if(c.locked)x+=' · '+(c.used?'사용':'미사용');if(c.mods)x+=' · '+allocText(c.mods);if(c.bets)x+=' · '+allocText(c.bets);return x}function allocText(a){return a.map((v,i)=>v?`${i+1}번 ${fmt(v)}`:'').filter(Boolean).join(' / ')||'없음'}
-function validDraft(o,d){if(d.cards.length!==3||!validBase(o,d.cards)||!validAlloc(d.grant,0,state.round===state.total?0:3))return false;return d.cards.every(c=>c.t==='spy'?c.locked&&Number.isInteger(c.r)&&typeof c.used==='boolean':c.t==='bounty'?validAlloc(c.mods,1,3):c.t==='swap'?Number.isInteger(c.z)&&Number.isInteger(c.to)&&c.z!==c.to:c.t==='counter'?Number.isInteger(c.z)&&!!c.target:['reverse','vest','secret'].includes(c.t)?Number.isInteger(c.z):true)}
+function validCard(c){return c.t==='spy'?c.locked&&Number.isInteger(c.r)&&typeof c.used==='boolean':c.t==='bounty'?validAlloc(c.mods,1,3):c.t==='swap'?Number.isInteger(c.z)&&Number.isInteger(c.to)&&c.z!==c.to:c.t==='counter'?Number.isInteger(c.z)&&!!c.target:['reverse','vest','secret'].includes(c.t)?Number.isInteger(c.z):true}
+function validDraft(o,d){if(d.cards.length!==3||!validBase(o,d.cards)||!validAlloc(d.grant,0,state.round===state.total?0:3))return false;return d.cards.every(validCard)}
 function removableCard(card, draft, own) {
   return !card.locked && draft.cards.filter(c => c.t === card.t).length > own.mandatory[TYPES.indexOf(card.t)];
 }
@@ -100,13 +80,11 @@ function cardPoolMarkup(o,d) {
     return btn('card', operationCards.face(type,name(type),stock > 1 ? (copy+1)+'/'+stock : '',chosen),
       `data-t="${type}" data-j="${chosen?index:-1}" aria-pressed="${chosen}" ${canUse?'':'disabled'}`, 'op-card');
   };
-  return Object.values(operationCards.groups).map(({label,types}) => {
-    const cards = types.flatMap(type => {
-      const stock = o.stock[TYPES.indexOf(type)];
-      return Array.from({length:stock},(_,copy) => cardButton(type,stock,copy));
-    }).join('');
-    return cards ? `<section class="op-card-group"><h4>${label}</h4><div class="op-card-grid">${cards}</div></section>` : '';
-  }).join('');
+  const {types} = operationCards.groups[turnGroup];
+  return types.flatMap(type => {
+    const stock = o.stock[TYPES.indexOf(type)];
+    return Array.from({length:stock},(_,copy) => cardButton(type,stock,copy));
+  });
 }
 
 async function pickOperationCard(button,index) {
@@ -117,39 +95,93 @@ async function pickOperationCard(button,index) {
     });
     return;
   }
-  const own = ownView(), round = state.round, type = button.dataset.t;
+  const own = ownView(), round = state.round, type = button.dataset.t, group = turnGroup;
   cardFlipPending = true;
   try {
     const animation = await operationCards.flip(button);
     animation?.cancel();
     if (state.phase !== 'cards' || state.round !== round || ownView()?.i !== own?.i) return;
-    let editor;
+    if (turnPanel !== 'group' || turnGroup !== group) return;
     updateDraft((d,o) => {
       if (d.cards.length >= 3 || !validBase(o,[...d.cards,{t:type}])) return;
-      editor = 'card-effect-'+d.cards.length;
+      turnIndex = d.cards.length;
       d.cards.push(newCard(type));
+      if (type === 'reload') turnPanel = d.cards.length === 3 ? 'review' : 'group';
+      else turnPanel = 'effect';
     });
-    if (editor && !tutorial) operationCards.focusEffect(editor);
   } finally {
     cardFlipPending = false;
   }
 }
-function cardsUI(o){if(!o)return '<div class="panel">양 팀 비밀 작전 진행 중</div>';let d=getD(o),edit=canEdit()&&!o.submitted;let status=o.submitted?'작전 확정 · 상대 대기':!canEdit()?'전술대장만 제출 가능':'';let selectedCards=o.submitted?o.plans:!canEdit()?(o.draft?.cards||o.locked):d.cards;return `<div class="panel team${o.i}"><h2 class="${cl(o.i)}">${team(o.i)} · 비밀 작전</h2>${chipDisplay(o)}<p>우리 격발: ${o.choice.z+1}번 / ${o.ammo}발</p>${status?`<div class="notice">${status}</div>`:''}<div class="notice">필수 카드: ${TYPES.map((t,k)=>o.mandatory[k]?name(t)+' '+o.mandatory[k]+'장':'').filter(Boolean).join(' · ')||'없음'}</div>${edit?`<div class="row between"><h3>카드 선택</h3><b>${d.cards.length}/3</b></div>${cardPoolMarkup(o,d)}${d.cards.map((c,j)=>`<div class="panel op-card-editor" data-group="${operationCards.groupFor(c.t)}"><div class="row between"><h3 id="card-effect-${j}" tabindex="-1">${name(c.t)} · 효과 설정</h3>${btn('remove','취소',`data-j="${j}" ${removableCard(c,d,o)?'':'disabled'}`)}</div>${fields(c,j,o)}</div>`).join('')}<h3>다음 라운드 현상금 배분</h3><small>격발 위치 지정 때 약속한 배분을 여기서 입력합니다. 양수/음수 혼합 최대 3점, 다음 라운드부터 적용됩니다.</small>${allocUI(d.grant,'grant',-1,state.round===state.total?0:3,true,state.round===state.total)}<div class="sticky"><div class="row">${btn('draft','팀원에게 초안 공유','','')}${btn('plan','작전 및 배분 확정',validDraft(o,d)?'':'disabled','primary')}</div></div>`:`<h3>남은 카드</h3><p>${TYPES.map((t,k)=>o.stock[k]?`${name(t)} ${o.stock[k]}장`:'').filter(Boolean).join(' · ')}</p><h3>팀 작전 ${o.submitted?'확정':'초안'}</h3>${selectedCards?.map(c=>`<p>${esc(cardLine(c))}</p>`).join('')||'<p>아직 공유된 초안 없음</p>'}`}</div>`}
+
+function reviewOnline(d) {
+  return `<ol class="turn-summary">${d.cards.map(c=>`<li>${esc(cardLine(c))}</li>`).join('')}</ol>
+    <p>다음 라운드 현상금 배분 ${esc(allocText(d.grant))}</p>`;
+}
+
+function onlineTurnPopup(o,d) {
+  const back = btn('card-back','뒤로');
+  if (turnPanel === 'group') {
+    return turnUI.dialog(`${operationCards.groups[turnGroup].label} · ${d.cards.length}/3장`,
+      turnUI.categories(operationCards.groups,turnGroup)+turnUI.cardPage(cardPoolMarkup(o,d),turnPage),back,turnGroup);
+  }
+  if (turnPanel === 'effect' && d.cards[turnIndex]) {
+    const card = d.cards[turnIndex];
+    return turnUI.dialog(`${name(card.t)} · 효과 설정`,fields(card,turnIndex,o),
+      back+btn('card-effect-done','설정 완료',validCard(card)?'':'disabled','primary'),operationCards.groupFor(card.t));
+  }
+  if (turnPanel === 'grant') {
+    return turnUI.dialog('다음 라운드 현상금 배분',
+      `<p class="muted">절댓값 합계 0~3점. 다음 라운드부터 적용됩니다.</p>${allocUI(d.grant,'grant',-1,state.round===state.total?0:3,true,state.round===state.total)}`,
+      back+btn('grant-done','설정 완료','','primary'));
+  }
+  if (turnPanel === 'review' && d.cards.length === 3) {
+    return turnUI.dialog('카드 3장 제출',reviewOnline(d)+(validDraft(o,d)?'':'<p class="notice">뒤로를 눌러 미완료 카드의 효과를 설정하세요.</p>')+btn('open-grant','현상금 배분 수정',state.round===state.total?'disabled':''),
+      back+btn('plan','제출',validDraft(o,d)?'':'disabled','primary'));
+  }
+  return '';
+}
+
+function turnBack() {
+  if (turnPanel === 'grant') turnPanel = grantReturn;
+  else if (turnPanel === 'effect' && ownView() && getD(ownView()).cards.length === 3) turnPanel = 'review';
+  else if (turnPanel === 'effect') turnPanel = 'group';
+  else turnPanel = null;
+  render();
+}
+function cardsUI(o){if(!o)return '<div class="panel">양 팀 비밀 작전 진행 중</div>';let d=getD(o),edit=canEdit()&&!o.submitted;let status=o.submitted?'작전 확정 · 상대 대기':!canEdit()?'전술대장만 제출 가능':'';let selectedCards=o.submitted?o.plans:!canEdit()?(o.draft?.cards||o.locked):d.cards;return `<div class="panel team${o.i}"><h2 class="${cl(o.i)}">${team(o.i)} · 비밀 작전</h2>${chipDisplay(o)}<p>우리 격발: ${o.choice.z+1}번 / ${o.ammo}발</p>${status?`<div class="notice">${status}</div>`:''}<div class="notice">필수 카드: ${TYPES.map((t,k)=>o.mandatory[k]?name(t)+' '+o.mandatory[k]+'장':'').filter(Boolean).join(' · ')||'없음'}</div>${edit?`<div class="row between"><h3>카드 선택</h3><b>${d.cards.length}/3장</b></div>
+  ${turnUI.categories(operationCards.groups)}
+  <ul class="turn-hand">${d.cards.map((c,j)=>`<li><b>${esc(cardLine(c))}</b><div class="row">
+    ${btn('card-edit','효과 설정',`data-j="${j}"`)}
+    ${btn('remove','취소',`data-j="${j}" ${removableCard(c,d,o)?'':'disabled'}`)}
+  </div></li>`).join('')}</ul>
+  <div class="row">${btn('open-grant','다음 라운드 현상금 배분',state.round===state.total?'disabled':'')}
+    ${btn('draft','팀원에게 초안 공유')}
+    ${btn('card-review','제출 검토',d.cards.length!==3?'disabled':'','primary')}
+  </div>${onlineTurnPopup(o,d)}`:`<h3>남은 카드</h3><p>${TYPES.map((t,k)=>o.stock[k]?`${name(t)} ${o.stock[k]}장`:'').filter(Boolean).join(' · ')}</p><h3>팀 작전 ${o.submitted?'확정':'초안'}</h3>${selectedCards?.map(c=>`<p>${esc(cardLine(c))}</p>`).join('')||'<p>아직 공유된 초안 없음</p>'}`}</div>`}
 function publicReport(){let h=state.history.at(-1);return h?`<div class="panel center"><div class="eyebrow" data-match-report tabindex="-1">ROUND ${h.round} / PUBLIC REPORT</div><div class="grid">${h.received.map((n,i)=>`<div class="panel team${i}"><h3 class="${cl(i)}">${team(i)}</h3><div class="big">${n}</div><small>이번 라운드 획득 칩</small></div>`).join('')}</div><small>양수·음수 구분과 누적 점수는 비공개입니다.</small></div>`:''}
 function rowInfo(r){return `<table><tbody><tr><td>사격 적중 합계</td><td>${fmt(r.hit)}</td></tr><tr><td>사격 양수칩 / 음수칩</td><td>${r.shotPos} / ${r.shotNeg}</td></tr><tr><td>양수칩 제출</td><td>${r.posOut}</td></tr><tr><td>양수베팅 지급</td><td>${r.mode==='positive'?2*r.win:0}</td></tr><tr><td>음수칩 제출</td><td>${r.negOut}</td></tr><tr><td>음수칩 반환</td><td>${r.mode==='negative'?r.stake-r.win:0}</td></tr><tr><td>양수칩 교환</td><td>${r.mode==='negative'?r.win:0}</td></tr><tr><td>이번 순득점</td><td>${fmt(r.delta)}</td></tr><tr><td>최종 보유 양수 / 음수</td><td>${r.end.pos} / ${r.end.neg}</td></tr><tr><td>공개 획득 칩</td><td>${r.publicReceived}</td></tr></tbody></table>`}
 function resultUI(){let s=publicReport(),o=ownView();if(state.gm){let h=state.gm.settlement;s+=`<div class="panel"><div class="eyebrow">GM ONLY · 절대 공개 화면에 표시하지 마세요</div><h2>실물 칩 정산 지시</h2>${h.rows.map((r,i)=>`<div class="panel team${i}"><h3 class="${cl(i)}">${team(i)}</h3><div class="notice">사격 양수 ${r.shotPos}개 · 음수 ${r.shotNeg}개 지급${r.mode==='positive'?` / 양수칩 ${r.stake}개 회수 후 ${2*r.win}개 지급`:r.mode==='negative'?` / 음수칩 ${r.stake}개 회수 후 음수 ${r.stake-r.win}개 반환 및 양수 ${r.win}개 교환`:''}</div>${rowInfo(r)}${btn('chipDone',state.gm.chipDone[i]?'칩 정산 완료 ✓':'칩 정산 완료 확인',`data-i="${i}" ${state.gm.chipDone[i]?'disabled':''}`,'full')}</div>`).join('')}<details><summary>GM 작전 및 실제 현상금</summary>${fullHistory(h)}</details>${btn('next',state.round===state.total?'최종 결과 공개':'다음 라운드 시작',state.gm.chipDone.every(Boolean)?'':'disabled','primary full')}</div>`}else if(o){s+=`<div class="panel team${o.i}"><h2>우리 팀 비밀 정산</h2>${rowInfo(o.result.row)}${o.result.plans.map((c,j)=>`<p>${esc(cardLine(c))}${o.result.blocked.includes(j)?' · 저지됨':''}</p>`).join('')}${canEdit()&&(state.mode==='multi'||tutorial)?btn('next',state.ready[o.i]?'준비 완료 · 상대 대기':state.round===state.total?'최종 공개 준비':'다음 라운드 준비',state.ready[o.i]?'disabled':'','primary full'):''}</div>`}return s}
 function fullHistory(h){return `<p>시작 현상금: ${h.base.join(' / ')}<br>사격 직전 실제 현상금: ${h.actual.join(' / ')}<br>다음 현상금: ${h.next.join(' / ')}</p>${[0,1].map(i=>`<div class="panel team${i}"><h3 class="${cl(i)}">${team(i)} · ${h.shots[i][0]+1}번 × ${h.shots[i].length}발</h3>${h.plans[i].map((c,j)=>`<p>${esc(cardLine(c))}${h.blocks.some(b=>b[2]===i&&b[3]===j)?' · 저지됨':''}</p>`).join('')}<p>배분: ${esc(allocText(h.choices[i].grant))}</p>${rowInfo(h.rows[i])}</div>`).join('')}`}
 function endUI(){let f=state.final;return `<div class="panel center"><div class="eyebrow">MATCH COMPLETE</div><h1>${f.score[0]===f.score[1]?'무승부':team(f.score[0]>f.score[1]?0:1)+' 승리'}</h1><div class="grid">${f.score.map((n,i)=>`<div><h3 class="${cl(i)}">${team(i)}</h3><div class="big">${fmt(n)}</div><small>양수 ${f.teams[i].pos} / 음수 ${f.teams[i].neg}</small></div>`).join('')}</div></div><div class="panel"><h2>전체 복기</h2>${f.history.map(h=>`<details><summary>R${h.round} 작전 기록</summary>${fullHistory(h)}</details>`).join('')}${btn('export','경기 기록 JSON 저장')} ${link('/','새 경기')}</div>`}
-function render(){if(!state)return;const sp=path==='/board';const o=ownView();app.className=sp?'spectator':'';let html=`<div class="panel"><div class="row between"><div><div class="eyebrow">${state.mode==='gm'?'GM MATCH':tutorial?'튜토리얼':'MULTIPLAYER'}</div><h2>R${state.round}/${state.total} · ${phaseLabel[state.phase]}</h2></div><div><small>ROOM</small><div class="code">${state.code}</div></div></div>${!sp&&state.me?`<small>${esc(state.me.name)} · ${state.me.role==='gm'?'GM':team(state.me.team)+(state.me.captain?' 전술대장':' 팀원')}</small>`:''}</div>`;if(!sp&&state.gm&&['choice','cards'].includes(state.phase)){html+=`<div class="panel"><h3>GM 비공개 입력</h3><p class="muted">GM이 직접 입력할 팀을 선택하세요. 참가자가 온라인으로 제출해도 같은 경기로 반영됩니다.</p><div class="grid">${[0,1].map(i=>btn('team',team(i)+' 입력',`data-i="${i}"`,editTeam===i?'selected':'')).join('')}</div></div>`}if(state.phase==='lobby')html+=sp?people():lobby();else if(state.phase==='choice')html+=boardPublic()+choiceUI(sp?null:o);else if(state.phase==='cards')html+=boardPublic()+cardsUI(sp?null:o);else if(state.phase==='result')html+=sp?publicReport():resultUI();else html+=endUI();if(state.history.length&&state.phase!=='end')html+=`<details class="panel"><summary>이전 라운드 공개 지급량</summary>${state.history.map(h=>`<p>R${h.round} · RED ${h.received[0]}개 / BLUE ${h.received[1]}개</p>`).join('')}</details>`;if(!sp&&o?.history?.length&&state.phase!=='end')html+=`<details class="panel"><summary>${team(o.i)} 비밀 정산 기록</summary>${o.history.map(h=>`<details><summary>R${h.round} · ${fmt(h.row.delta)}점</summary>${rowInfo(h.row)}${h.plans.map(c=>`<p>${esc(cardLine(c))}</p>`).join('')}</details>`).join('')}</details>`;if(!state.me&&!sp&&state.phase!=='end')html+='<div class="panel">참가 권한이 없습니다. 팀 초대 링크를 사용하세요.</div>';app.innerHTML=html;tutorial?.guide(app,state,selected,state.phase==='cards'?getD(o):null)}
-function useState(x){if(x.revision<rev)return;const k=x.round+':'+x.phase;if(k!==lastStage){selected=-1;lastStage=k}state=x;rev=x.revision;render()}
+function render(){if(!state)return;const sp=path==='/board';const o=ownView();app.className=sp?'spectator':'';let html=`<div class="panel"><div class="row between"><div><div class="eyebrow">${state.mode==='gm'?'GM MATCH':tutorial?'튜토리얼':'MULTIPLAYER'}</div><h2>R${state.round}/${state.total} · ${phaseLabel[state.phase]}</h2></div><div><small>ROOM</small><div class="code">${state.code}</div></div></div>${!sp&&state.me?`<small>${esc(state.me.name)} · ${state.me.role==='gm'?'GM':team(state.me.team)+(state.me.captain?' 전술대장':' 팀원')}</small>`:''}</div>`;if(!sp&&state.gm&&['choice','cards'].includes(state.phase)){html+=`<div class="panel"><h3>GM 비공개 입력</h3><p class="muted">GM이 직접 입력할 팀을 선택하세요. 참가자가 온라인으로 제출해도 같은 경기로 반영됩니다.</p><div class="grid">${[0,1].map(i=>btn('team',team(i)+' 입력',`data-i="${i}"`,editTeam===i?'selected':'')).join('')}</div></div>`}if(state.phase==='lobby')html+=sp?people():lobby();else if(state.phase==='choice')html+=boardPublic()+choiceUI(sp?null:o);else if(state.phase==='cards')html+=boardPublic()+cardsUI(sp?null:o);else if(state.phase==='result')html+=sp?publicReport():resultUI();else html+=endUI();if(state.history.length&&state.phase!=='end')html+=`<details class="panel"><summary>이전 라운드 공개 지급량</summary>${state.history.map(h=>`<p>R${h.round} · RED ${h.received[0]}개 / BLUE ${h.received[1]}개</p>`).join('')}</details>`;if(!sp&&o?.history?.length&&state.phase!=='end')html+=`<details class="panel"><summary>${team(o.i)} 비밀 정산 기록</summary>${o.history.map(h=>`<details><summary>R${h.round} · ${fmt(h.row.delta)}점</summary>${rowInfo(h.row)}${h.plans.map(c=>`<p>${esc(cardLine(c))}</p>`).join('')}</details>`).join('')}</details>`;if(!state.me&&!sp&&state.phase!=='end')html+='<div class="panel">참가 권한이 없습니다. 팀 초대 링크를 사용하세요.</div>';app.innerHTML=html;if(turnPanel&&state.phase==='cards')turnUI.show(app,turnBack);tutorial?.guide(app,state,selected,state.phase==='cards'?getD(o):null,turnPanel,turnGroup)}
+function useState(x){if(x.revision<rev)return;const k=x.round+':'+x.phase;if(k!==lastStage){selected=-1;turnPanel=null;lastStage=k}state=x;rev=x.revision;render()}
 async function refresh(force=false){if(busy&&!force)return;try{let x=await api(endpoint('state'),undefined,path!=='/board');if(force||x.revision!==rev)useState(x)}catch(e){if(!state)app.innerHTML=`<div class="panel error">${esc(e.message)}<p><a href="/">홈으로</a></p></div>`;else note('연결 확인 중: '+e.message,true)}}
 function connect(){clearTimeout(retryTimer);if(ws&&ws.readyState<2)return;const u=new URL(endpoint('ws'),location.href);u.protocol=location.protocol==='https:'?'wss:':'ws:';ws=new WebSocket(u);ws.onmessage=e=>{try{let x=JSON.parse(e.data);if(x.revision!==rev)refresh()}catch{}};ws.onclose=()=>{retryTimer=setTimeout(connect,3000)};ws.onerror=()=>ws.close()}
 async function action(action,extra={}){if(busy)return;busy=true;try{if(tutorial){useState(tutorial.practice.apply(action,extra));return true}const p={action,round:state.round,phase:state.phase,team:ownView()?.i,...extra};useState(await api(endpoint('action'),p));return true}catch(e){note(e.message,true);if(!tutorial)await refresh(true);return false}finally{busy=false}}
 function updateDraft(f){let o=ownView();if(!o||!canEdit()||o.submitted)return;let d=getD(o);f(d,o);saveD(o,d);render()}
 app.addEventListener('change',e=>{let j=Number(e.target.dataset.j),f=e.target.dataset.field;if(!f)return;updateDraft(d=>{let c=d.cards[j];if(!c||c.locked)return;c[f]=['r','z','to'].includes(f)?integer(e.target.value):e.target.value});document.getElementById(e.target.id)?.focus({preventScroll:true})});
 app.addEventListener('click',async e=>{let b=e.target.closest('[data-act]');if(!b||b.disabled)return;let a=b.dataset.act,j=+b.dataset.j,z=+b.dataset.z,i=+b.dataset.i;try{
- if(a==='copy'){await navigator.clipboard.writeText(b.dataset.url);note('링크 복사 완료');return}if(a==='export'){let x=document.createElement('a');x.href=URL.createObjectURL(new Blob([JSON.stringify(state.final,null,2)],{type:'application/json'}));x.download='TARGET180_'+code+'.json';x.click();setTimeout(()=>URL.revokeObjectURL(x.href),1000);return}if(a==='team'){editTeam=i;selected=-1;render();return}if(a==='zone'){selected=z;render();return}if(a==='shot'){if(tutorial||confirm((selected+1)+'번 구역에 격발을 확정할까요?'))await action('shot',{z:selected});return}if(a==='start'){await action('start');return}if(a==='next'){await action('next');return}if(a==='chipDone'){await action('chipDone',{team:i});return}if(a==='card'||a==='remove'){await pickOperationCard(b,j);return}
- if(a==='alloc'||a==='clear'){updateDraft((d,o)=>{let kind=b.dataset.kind,arr=kind==='grant'?d.grant:d.cards[j][kind];if(a==='clear')arr.fill(0);else{let copy=arr.slice();copy[z]+=+b.dataset.d;let cap=kind==='bets'?Math.min(5,o.chips[d.cards[j].t==='negative'?'neg':'pos']):kind==='grant'&&state.round===state.total?0:3;let ok=kind==='bets'?copy.every(x=>x>=0)&&sum(copy)<=cap:validAlloc(copy,0,cap);if(ok)arr[z]=copy[z]}});return}let o=ownView(),d=getD(o);if(a==='spy'){const c=d.cards[j];if(!confirm('염탐 조회 후에는 취소할 수 없습니다.'))return;saveD(o,d);await action('spy',{id:c.id,r:c.r,target:c.target});return}if(a==='draft'){saveD(o,d);if(await action('draft',{cards:d.cards,grant:d.grant}))note('같은 팀에 초안을 공유했습니다.');return}if(a==='plan'){if(!validDraft(o,d))return;if(tutorial||confirm('카드 3장과 배분을 확정할까요?')){saveD(o,d);await action('plan',{cards:d.cards,grant:d.grant})}return}
+ if(a==='copy'){await navigator.clipboard.writeText(b.dataset.url);note('링크 복사 완료');return}if(a==='export'){let x=document.createElement('a');x.href=URL.createObjectURL(new Blob([JSON.stringify(state.final,null,2)],{type:'application/json'}));x.download='TARGET180_'+code+'.json';x.click();setTimeout(()=>URL.revokeObjectURL(x.href),1000);return}if(a==='team'){editTeam=i;selected=-1;turnPanel=null;render();return}if(a==='zone'){selected=z;render();return}if(a==='shot'){if(tutorial||confirm((selected+1)+'번 구역에 격발을 확정할까요?'))await action('shot',{z:selected});return}if(a==='start'){await action('start');return}if(a==='next'){await action('next');return}if(a==='chipDone'){await action('chipDone',{team:i});return}if(a==='card'||a==='remove'){await pickOperationCard(b,j);return}
+ if(a==='card-category'){turnGroup=b.dataset.group;turnPage=0;turnPanel='group';render();return}
+ if(a==='card-page'){turnPage=Number(b.dataset.page);render();return}
+ if(a==='card-edit'){turnIndex=j;turnGroup=operationCards.groupFor(getD(ownView()).cards[j].t);turnPage=0;turnPanel='effect';render();return}
+ if(a==='card-back'){turnBack();return}
+ if(a==='card-effect-done'){turnPanel=getD(ownView()).cards.length===3?'review':'group';render();return}
+ if(a==='card-review'){turnPanel='review';render();return}
+ if(a==='open-grant'){grantReturn=turnPanel;turnPanel='grant';render();return}
+ if(a==='grant-done'){turnBack();return}
+ if(a==='alloc'||a==='clear'){updateDraft((d,o)=>{let kind=b.dataset.kind,arr=kind==='grant'?d.grant:d.cards[j][kind];if(a==='clear')arr.fill(0);else{let copy=arr.slice();copy[z]+=+b.dataset.d;let cap=kind==='bets'?Math.min(5,o.chips[d.cards[j].t==='negative'?'neg':'pos']):kind==='grant'&&state.round===state.total?0:3;let ok=kind==='bets'?copy.every(x=>x>=0)&&sum(copy)<=cap:validAlloc(copy,0,cap);if(ok)arr[z]=copy[z]}});return}let o=ownView(),d=getD(o);if(a==='spy'){const c=d.cards[j];if(!confirm('염탐 조회 후에는 취소할 수 없습니다.'))return;saveD(o,d);await action('spy',{id:c.id,r:c.r,target:c.target});return}if(a==='draft'){saveD(o,d);if(await action('draft',{cards:d.cards,grant:d.grant}))note('같은 팀에 초안을 공유했습니다.');return}if(a==='plan'){if(!validDraft(o,d))return;if(turnPanel==='review'){saveD(o,d);await action('plan',{cards:d.cards,grant:d.grant})}return}
  }catch(x){note(x.message,true)}});
 if(path==='/')home();else if(path==='/tutorial'){
   import('./tutorial/app.js').then(({createTutorial})=>{

@@ -13,15 +13,20 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
     ...uiElement(),
     set innerHTML(markup) {
       this.markup = markup;
-      this.controls = [...markup.matchAll(/<button ([^>]+)>/g)].map(([, attrs]) => ({
+      const start = markup.indexOf('<dialog class="turn-dialog"');
+      const end = markup.indexOf('</dialog>', start);
+      this.turnDialog = start < 0 ? null : {...uiElement(), showModal() {}, querySelector: () => uiElement()};
+      this.controls = [...markup.matchAll(/<button ([^>]+)>/g)].map(({1: attrs, index}) => ({
         attrs, dataset: Object.fromEntries([...attrs.matchAll(/data-(\w+)="([^"]+)"/g)].map(([, key, value]) => [key, value])),
+        inDialog: start >= 0 && index > start && index < end,
         disabled: /\bdisabled\b/.test(attrs),
         classList: {add() {}}, focus() {}, scrollIntoView() {}, querySelector() { return null; },
       }));
     },
     querySelector(selector) {
+      if (selector === '.turn-dialog') return this.turnDialog;
       const attrs = [...selector.matchAll(/\[([^\]]+)\]/g)].map(([, attr]) => attr);
-      return this.controls.find(button => attrs.every(attr => button.attrs.includes(attr))) ?? null;
+      return this.controls.find(button => (!selector.startsWith('.turn-dialog ') || button.inDialog) && attrs.every(attr => button.attrs.includes(attr))) ?? null;
     },
     querySelectorAll() { return this.controls; },
   };
@@ -47,9 +52,9 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   await import('../public/app.js');
   for (let i = 0; i < 30 && !dialog.open; i++) await setImmediate();
   assert.ok(dialog.open);
-  assert.match(app.markup, /class="board board-art"/);
-  assert.match(app.markup, /src="\/target-board\.png" width="1672" height="941"/);
-  assert.equal((app.markup.match(/class="board-target\b/g) ?? []).length, 10);
+  assert.match(app.markup, /class="turn-board" aria-label="180도 공용 현상금"/);
+  assert.equal((app.markup.match(/class="turn-point\b/g) ?? []).length, 10);
+  assert.doesNotMatch(app.markup, /<img/);
   assert.doesNotMatch(app.markup, /TOP VIEW|붕어빵|scene-hint/);
   assert.match(app.markup, /class="zonegrid"/);
   assert.match(dialog.innerHTML, /격발 위치 선택/);
@@ -80,10 +85,13 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   }
 
   await click('zone', {z: '3'});
-  assert.match(app.markup, /4번 현상금 \+4점, 선택됨/);
+  assert.match(app.markup, /class="turn-point turn-point-picked"[^>]+>\s*<small>4번<\/small><b>\+4<\/b>/);
   await click('shot');
   assert.match(app.markup, /RED · 비밀 작전/);
-  assert.equal((app.markup.match(/class="op-card-art"/g) ?? []).length, 15);
+  assert.doesNotMatch(app.markup, /class="op-card-art"/);
+  await click('card-category', {group: 'action'});
+  assert.equal((app.markup.match(/class="op-card-art"/g) ?? []).length, 4);
+  assert.doesNotMatch(app.markup, /data-type="positive"/);
 
   let finishFlip;
   t.mock.method(globalThis.Target180Cards, 'flip', () => new Promise(resolve => { finishFlip = resolve; }));
@@ -96,10 +104,18 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   t.mock.method(globalThis.Target180Cards, 'flip', async () => {});
 
   for (let i = 0; i < 3; i++) await click('alloc', {kind: 'mods', z: '3', d: '1'});
+  await click('card-effect-done');
+  await click('card-category', {group: 'bet'});
   await click('card', {t: 'positive'});
   for (let i = 0; i < 2; i++) await click('alloc', {kind: 'bets', z: '6', d: '1'});
+  await click('card-effect-done');
+  await click('card-category', {group: 'prep'});
   await click('card', {t: 'reload'});
+  assert.match(app.markup, /id="turn-title"[^>]*>카드 3장 제출/);
+  assert.match(app.markup, /data-act="card-back"[^>]*>뒤로/);
+  await click('open-grant');
   await click('alloc', {kind: 'grant', z: '3', d: '-1'});
+  await click('grant-done');
   await click('plan');
   assert.match(app.markup, /우리 팀 비밀 정산/);
   assert.match(app.markup, /사격 양수칩 \/ 음수칩<\/td><td>10 \/ 3/);
@@ -110,7 +126,7 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.match(app.markup, /R2\/5 · 격발 위치 지정/);
   assert.match(app.markup, /<small>4번<\/small>\+12/);
   assert.match(app.markup, /<small>9번<\/small>\?/);
-  assert.match(app.markup, /9번 현상금 은폐/);
+  assert.match(app.markup, /class="turn-point turn-point-hidden"[^>]+>\s*<small>9번<\/small><b>\?<\/b>/);
   assert.match(app.markup, /이번 사격 2발/);
   assert.match(dialog.innerHTML, /2라운드 · 바뀐 공용 보드/);
   assert.ok(app.controls.every(control => control.disabled));

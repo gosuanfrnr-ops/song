@@ -42,12 +42,5 @@
     return animation;
   }
 
-  function focusEffect(id) {
-    const heading = document.getElementById(id);
-    if (!heading) return;
-    heading.focus({preventScroll: true});
-    heading.scrollIntoView({block: 'start'});
-  }
-
-  globalThis.Target180Cards = {groups, groupFor, face, flip, focusEffect};
+  globalThis.Target180Cards = {groups, groupFor, face, flip};
 })();
