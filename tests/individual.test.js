@@ -79,7 +79,7 @@ test('home links to local and online individual modes', async () => {
   const home = client('/', fetch);
   assert.match(home.app.innerHTML, /href="\/individual\/"[\s\S]*?<strong>개인전<\/strong>/);
   const modes = await fetch('/individual/').then(r => r.text());
-  assert.match(modes, /href="\/solo\/"[\s\S]*?로컬 모드/);
+  assert.match(modes, /href="\/solo\/"[\s\S]*?연습 모드[\s\S]*?봇전/);
   assert.match(modes, /href="\/individual\/online\/"[\s\S]*?온라인 모드/);
   assert.match(await fetch('/solo/').then(r => r.text()), /id="player-count"/);
 });

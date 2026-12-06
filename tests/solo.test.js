@@ -30,7 +30,9 @@ function solo(count, saved = null) {
 for (const count of [2, 3, 4]) {
   test(`solo completes five rounds with ${count} individual players`, () => {
     const game = solo(count);
+    assert.match(game.app.innerHTML, /개인전 연습 모드/);
     assert.match(game.app.innerHTML, /id="player-count"/);
+    assert.match(game.app.innerHTML, /data-act="start"[^>]*>봇전 시작/);
     game.click('start');
     for (let round = 1; round <= 5; round++) {
       assert.equal(game.run('s.teams.length'), count);
