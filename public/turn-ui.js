@@ -4,15 +4,16 @@
   const signed = n => n > 0 ? `+${n}` : String(n);
   const bountyText = value => value === null ? '?' : signed(value);
 
-  function publicReport(round, received) {
+  function publicReport(round, received, names = ['RED', 'BLUE']) {
+    const multiplayer = names.length > 2;
     return `<section class="round-report" aria-label="공개 정산">
       <h2 data-match-report tabindex="-1">${round}라운드 공개 정산</h2>
-      <div class="round-report-art">
+      <div class="round-report-art${multiplayer ? ' round-report-many' : ''}">
         <picture>
           <source media="(max-width: 680px) and (pointer: coarse)" srcset="../turn-art/result.png" width="941" height="1672">
           <img src="../turn-art/desktop/result.png" width="1672" height="941" alt="" decoding="async">
         </picture>
-        <dl class="round-report-counts" aria-label="이번 라운드 획득 칩">${['RED','BLUE'].map((team, index) => `
+        <dl class="round-report-counts" aria-label="이번 라운드 획득 칩">${names.map((team, index) => `
           <div class="round-report-team" data-team="${team}">
             <dt class="round-report-team-label">${team}</dt>
             <dd><strong>${received[index]}</strong><small>개</small></dd>
@@ -121,19 +122,14 @@
     dialog.addEventListener('cancel', event => { event.preventDefault(); onBack(); });
     dialog.showModal();
     dialog.querySelector('#turn-title').focus({preventScroll: true});
-    if (!opening?.width || !opening.height || !dialog.animate ||
-        globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    if (!opening?.width || !opening.height) return;
 
     const popup = dialog.getBoundingClientRect();
     if (!popup.width || !popup.height) return;
     const x = opening.left - popup.left + (opening.width - popup.width) / 2;
     const y = opening.top - popup.top + (opening.height - popup.height) / 2;
-    const scaleX = opening.width / popup.width;
-    const scaleY = opening.height / popup.height;
-    dialog.animate([
-      {transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})`, opacity: 0.85},
-      {transform: 'none', opacity: 1},
-    ], {duration: 280, easing: 'cubic-bezier(.22,.8,.28,1)'});
+    dialog.style.setProperty('--turn-entry', `translate3d(${x}px, ${y}px, 0) scale(${opening.width / popup.width}, ${opening.height / popup.height})`);
+    dialog.classList.add('turn-dialog-opening');
   }
 
   function enableBoardPeek(root) {

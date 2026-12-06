@@ -67,6 +67,16 @@
 .round-report-team strong { font-size: clamp(28px, 10cqw, 80px); font-variant-numeric: tabular-nums; line-height: 1; }
 .round-report-team small { color: inherit; font-size: clamp(12px, 2.4cqw, 18px); }
 .round-report-team-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+.round-report-many .round-report-counts { inset: auto 8px 8px; display: flex; gap: 4px; }
+.round-report-many .round-report-team {
+  position: static; transform: none; flex: 1; min-width: 0; padding: 5px 2px;
+  background: #101a20ed; border: 1px solid #506479; border-radius: 6px; text-align: center;
+}
+.round-report-many .round-report-team-label { position: static; width: auto; height: auto; clip-path: none; font-size: 11px; }
+.round-report-many .round-report-team dd { justify-content: center; }
+.round-report-many .round-report-team strong { font-size: clamp(18px, 6cqw, 36px); }
+.round-report-team[data-team="GREEN"] { color: #b7f7ca; }
+.round-report-team[data-team="GOLD"] { color: #ffe6a1; }
 
 .grant-turn {
   max-width: 800px;
@@ -168,6 +178,14 @@
 }
 
 .turn-dialog[open] { display: flex; flex-direction: column; }
+.turn-dialog[open].turn-dialog-opening { animation: turn-dialog-expand 280ms cubic-bezier(.22,.8,.28,1) both; }
+@keyframes turn-dialog-expand {
+  from { transform: var(--turn-entry); opacity: .8; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-dialog[open].turn-dialog-opening { animation: none; }
+}
 .turn-dialog[data-group] {
   width: min(calc(100% - 20px), 820px);
   background-image: linear-gradient(180deg, #10192224, #10192239 42%, #1019229c), var(--turn-art);

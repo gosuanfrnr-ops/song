@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setImmediate} from 'node:timers/promises';
+import {readFileSync} from 'node:fs';
 import '../public/turn-ui.js';
 
 test('tutorial uses the match screen, teaches all cards and advances to the real round-two board', async t => {
@@ -25,7 +26,11 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
           assert.ok(this.open);
           return {left: 200, top: 100, width: 400, height: 300};
         },
-        animate: frames => this.openings.push(frames),
+        style: {setProperty(name, value) { assert.equal(name, '--turn-entry'); this.entry = value; }},
+        classList: {add: name => {
+          assert.equal(name, 'turn-dialog-opening');
+          this.openings.push(this.turnDialog.style.entry);
+        }},
       };
       this.controls = [...markup.matchAll(/<button ([^>]+)>/g)].map(({1: attrs, index}) => ({
         attrs, dataset: Object.fromEntries([...attrs.matchAll(/data-(\w+)="([^"]+)"/g)].map(([, key, value]) => [key, value])),
@@ -60,8 +65,6 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   });
   setGlobal('location', new URL('https://example.test/tutorial/'));
   setGlobal('fetch', () => assert.fail('Tutorial must not send room requests'));
-  let reducedMotion = false;
-  setGlobal('matchMedia', query => ({matches: reducedMotion && query === '(prefers-reduced-motion: reduce)'}));
 
   await import('../public/app.js');
   for (let i = 0; i < 30 && !dialog.open; i++) await setImmediate();
@@ -115,18 +118,14 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   await click('card', {t: 'bounty'});
   assert.match(app.markup, /현상금 조작 · 효과 설정/);
   assert.equal(app.openings.length, 2);
-  assert.deepEqual(app.openings[1].map(frame => frame.transform), [
-    'translate(-320px, -180px) scale(0.25, 0.2)', 'none',
-  ]);
+  assert.equal(app.openings[1], 'translate3d(-320px, -180px, 0) scale(0.25, 0.2)');
 
   for (let i = 0; i < 3; i++) await click('alloc', {kind: 'mods', z: '3', d: '1'});
   assert.equal(app.openings.length, 2);
   await click('card-effect-done');
   await click('card-category', {group: 'bet'});
-  reducedMotion = true;
   await click('card', {t: 'positive'});
-  assert.equal(app.openings.length, 2);
-  reducedMotion = false;
+  assert.equal(app.openings.length, 3);
   for (let i = 0; i < 2; i++) await click('alloc', {kind: 'bets', z: '6', d: '1'});
   await click('card-effect-done');
   await click('card-category', {group: 'prep'});
@@ -165,6 +164,12 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.match(app.markup, /이번 사격 2발/);
   assert.match(dialog.innerHTML, /2라운드 · 바뀐 공용 보드/);
   assert.ok(app.controls.every(control => control.disabled));
+});
+
+test('popup expansion CSS applies at all widths and honors reduced motion', () => {
+  const css = readFileSync(new URL('../public/turn-ui.css', import.meta.url), 'utf8');
+  assert.match(css, /\.turn-dialog\[open\]\.turn-dialog-opening\s*\{\s*animation: turn-dialog-expand/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.turn-dialog\[open\]\.turn-dialog-opening\s*\{\s*animation: none/);
 });
 
 test('holding the board button reveals the shot and releases on pointer up, cancellation and keyboard up', () => {
