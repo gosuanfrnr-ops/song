@@ -13,6 +13,8 @@
   --feed-art:url('./feed-cast.jpg');
   --reaction-art:url('./reactions.jpg');
   --profile-photo:url('./insta-profile.jpg');
+  --neutral-art:url('./neutral.jpg');
+  --forum-art:url('./forum-cast.jpg');
 }
 * { box-sizing:border-box }
 body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 "Malgun Gothic",system-ui,sans-serif }
@@ -93,12 +95,16 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .broadcast-caption > div { display:flex; gap:8px; align-items:center; font-size:11px; color:#c7eef4 }
 .broadcast-caption small { color:#172630; background:#ffe09a; padding:2px 6px; border-radius:3px; font-weight:800 }
 .broadcast-caption h2 { font-size:clamp(18px,3.6vw,32px); margin:2px 0 0 }
+.market-broadcast .broadcast-local {
+  position:absolute; top:28%; right:12px; width:clamp(92px,31%,255px); aspect-ratio:4 / 3;
+  overflow:hidden; border:2px solid #99dedc; border-radius:6px; box-shadow:0 8px 22px #09131cbb;
+}
 .influence-brief {
   margin:10px 0; padding:10px; border:1px solid #79c4b9; border-radius:10px;
   color:#e6fff9; background:#153943;
 }
 .influence-brief h2 { font-size:16px }
-.influence-brief dl { margin:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px }
+.influence-brief dl { margin:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(72px,1fr)); gap:4px }
 .influence-brief dl > div { padding:4px 1px; text-align:center; border:1px solid #6baba769; border-radius:5px }
 .influence-brief dt { font-size:clamp(9px,2.7vw,13px) }
 .influence-brief dd { margin:0; font-variant-numeric:tabular-nums; font-weight:750 }
@@ -107,7 +113,7 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .section-title h2 { margin:0 }
 .section-title > span { color:var(--muted); font-size:13px }
 .gauge b { color:var(--cyan) }
-.social-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+.social-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
 .social-card,.profile-entry {
   --channel:#d5a7f4; --thumb1:#4c234f; --thumb2:#982b78; --sprite-position:0 0;
   min-width:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--panel)
@@ -115,18 +121,25 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .social-card.green,.profile-entry.green { --channel:#416b45; --thumb1:#0e3f36; --thumb2:#41775b; --sprite-position:100% 0 }
 .social-card.ink,.profile-entry.ink { --channel:#a0e4f2; --thumb1:#152337; --thumb2:#3e5a83; --sprite-position:0 100% }
 .social-card.orange,.profile-entry.orange { --channel:#754d6d; --thumb1:#633725; --thumb2:#a5643f; --sprite-position:100% 100% }
+.social-card.fandom,.profile-entry.fandom { --channel:#6c3165; --thumb1:#543059; --thumb2:#a25c86 }
+.social-card.gallery,.profile-entry.gallery { --channel:#bddbf8; --thumb1:#202f49; --thumb2:#385d89 }
 .social-card.pink { border-color:#db7cc5 }
 .social-card.ink { background:#111922; border-color:#466072 }
 .social-card.green { background:#eff7ee; color:#142c20; border-color:#719f78 }
 .social-card.orange { background:#fff0dc; color:#34253f; border:2px ridge #ddb4d1 }
+.social-card.fandom { background:#fff1f7; color:#41243e; border-color:#d795be }
+.social-card.gallery { border-color:#55749a; background:#202d42; border-radius:4px }
 .social-card.green .social-body p,.social-card.green .account span { color:#405949 }
 .social-card.orange .social-body p,.social-card.orange .account span { color:#6b4b67 }
+.social-card.fandom .social-body p,.social-card.fandom .account span { color:#693b61 }
 .social-card.orange .post-caption { padding:6px; border:1px dashed #c086b9; border-radius:9px; background:#fff8f0 }
 .profile-link { display:block; width:100%; padding:0; border:0; border-radius:0; background:transparent; text-align:left }
 .profile-link .account { margin:0; padding:6px 8px; border-bottom:1px solid #8a9aa34f }
 .pink .profile-link .account { background:linear-gradient(100deg,#59316b,#79364c) }
 .green .profile-link .account { background:#d0ebcc }
 .orange .profile-link .account { background:#f3dcec }
+.fandom .profile-link .account { background:#f2cde2 }
+.gallery .profile-link .account { background:#294769; border-top:2px solid #6d92c2 }
 .social-thumb {
   display:flex; align-items:center; justify-content:space-between; color:white;
   min-height:64px; padding:8px 12px; aspect-ratio:2 / 1;
@@ -142,18 +155,28 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   background:var(--post-art) var(--art-x) var(--art-y)/600% 400% no-repeat;
 }
 .post-photo > span { position:relative }
+.forum-photo::before { background-size:600% 200% }
+.off-topic-tile { position:relative; overflow:hidden; justify-content:flex-start; align-items:start; background:#344055 }
+.off-topic-tile::before {
+  content:""; position:absolute; inset:50% 0 auto; aspect-ratio:1; transform:translateY(-50%);
+  background:var(--neutral-art) var(--idle-x) var(--idle-y)/400% 200% no-repeat;
+}
+.off-topic-tile > span { position:relative }
 .meme-sticker {
   position:absolute; bottom:4px; right:5px; width:clamp(32px,10vw,64px); aspect-ratio:1;
   border-radius:8px; border:2px solid #f3e9fc; box-shadow:0 3px 12px #080b1b95;
   background:var(--reaction-art) var(--meme-x) var(--meme-y)/200% 200% no-repeat #221d34;
   transform:rotate(-4deg);
 }
+.forum-photo .meme-sticker { background-image:var(--forum-art) }
 .account-avatar {
   display:inline-block; flex:none; width:21px; height:21px; border-radius:50%;
   background:var(--feed-art) var(--sprite-position,0 0)/200% 200% no-repeat #612e60;
   border:1px solid #e8d5fa88;
 }
 .pink .account-avatar { background:var(--profile-photo) center/cover no-repeat #612e60 }
+.fandom .account-avatar { background:var(--forum-art) 0 0/200% 200% no-repeat #7b4665 }
+.gallery .account-avatar { background:var(--forum-art) 0 100%/200% 200% no-repeat #384761 }
 .feed-profile.green { --sprite-position:100% 0 }
 .feed-profile.ink { --sprite-position:0 100% }
 .feed-profile.orange { --sprite-position:100% 100% }
@@ -161,6 +184,10 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .account { display:flex; align-items:center; flex-wrap:wrap; gap:2px 6px; margin:0 0 6px; font-size:11px; color:var(--channel) }
 .account span,.social-body p { color:var(--muted) }
 .social-body p { font-size:12px }
+.forum-topic {
+  display:inline-block; margin-bottom:4px; padding:0 4px; border:1px solid currentColor;
+  border-radius:3px; color:var(--channel); font-size:10px;
+}
 .gesture-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px }
 .gesture-grid button { min-height:44px; padding:4px; line-height:1.25; font-size:11px }
 .gesture-grid b { display:inline-block; color:var(--cyan) }
@@ -181,6 +208,8 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .feed-profile.green { --profile-panel:#f4faf3; --profile-strip:#cae9cc; --profile-text:#182b1f; --profile-muted:#49644e }
 .feed-profile.ink { --profile-panel:#121d29; --profile-strip:#243748; --profile-text:#e9f6ff; --profile-muted:#a2bfd3 }
 .feed-profile.orange { --profile-panel:#fff2df; --profile-strip:#f2d1ec; --profile-text:#352335; --profile-muted:#765270; border:3px ridge #d49cc8 }
+.feed-profile.fandom { --profile-panel:#fff0f7; --profile-strip:#f5d6e8; --profile-text:#462343; --profile-muted:#684163; border-color:#c880ae }
+.feed-profile.gallery { --profile-panel:#182335; --profile-strip:#29486d; --profile-text:#f1f6ff; --profile-muted:#c3d9f4; border-color:#6489ba; border-radius:5px }
 .feed-profile::backdrop { background:#080d17b8 }
 .profile-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; position:sticky; top:0; z-index:1; padding:8px; margin:0 -12px 10px; background:var(--profile-strip) }
 .profile-header button,.profile-tabs button { min-height:34px; font-size:12px; color:var(--profile-text); background:transparent; border-color:currentColor }

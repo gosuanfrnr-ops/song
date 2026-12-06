@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createContext,runInContext} from 'node:vm';
 import worker,{GameRoom} from '../src/index.js';
 import * as market from '../public/stock/engine.js';
-import {editorial,postReplies} from '../public/stock/editorial.js';
+import {editorial,neutralEditorial,postReplies} from '../public/stock/editorial.js';
 
 const {accounts,stocks,createMarket,changeTrust,emptyOrders,emptyActions,marketAction,marketView,playBots,postMove,marketReaction,totalRounds}=market;
 const step=(game,i,action,data={},rng)=>marketAction(game,i,{action,...data,round:game.round,phase:game.phase},rng);
@@ -15,7 +15,7 @@ const seed=()=>{
 
 test('market has independent stocks and credibility can suppress or reverse an unverified signal',()=>{
   assert.equal(stocks.length,7);
-  assert.equal(accounts.length,4);
+  assert.equal(accounts.length,6);
   assert.equal(changeTrust(99,2),1);
   assert.equal(changeTrust(99,1),100);
   assert.equal(changeTrust(2,-20),1);
@@ -34,7 +34,7 @@ test('market has independent stocks and credibility can suppress or reverse an u
   const before=game.prices.slice();
   step(game,0,'trade',{orders:emptyOrders()},rng);
   let draw=0;
-  step(game,0,'influence',{actions:emptyActions()},()=>draw++===8?.01:.5);
+  step(game,0,'influence',{actions:emptyActions()},()=>draw++===12?.01:.5);
   assert.equal(game.prices[0],144);
   assert.deepEqual(game.prices.slice(1),before.slice(1));
 });
@@ -60,21 +60,22 @@ test('cash, removal of trust orders, independent influence and carry-over are va
   step(game,1,'influence',{actions:emptyActions()},rng);
   assert.equal(game.trusts[0],51);
   assert.equal(game.trusts[1],99);
-  assert.deepEqual(game.influences,[21,22,19,20]);
+  assert.deepEqual(game.influences,[21,22,19,20,20,20]);
   step(game,0,'next',{},rng);
   assert.equal(game.players[0].gauge,16);
   assert.equal(game.players[1].gauge,20);
 });
 
 test('platform-specific stories rotate before repeating within a stock and channel',()=>{
-  assert.equal(editorial.flatMap(stock=>Object.values(stock).flat()).length,210);
-  assert.equal(new Set(editorial.flatMap(stock=>Object.values(stock).flat())).size,210);
+  assert.equal(editorial.flatMap(stock=>Object.values(stock).flat()).length,294);
+  assert.equal(new Set(editorial.flatMap(stock=>Object.values(stock).flat())).size,294);
+  assert.equal(Object.values(neutralEditorial).flat().length,42);
   assert.match(editorial[1].insta[0],/공구/);
   assert.match(editorial[1].blog[0],/8시간/);
   assert.match(editorial[1].x[0],/장바구니 ㄱ/);
   assert.match(editorial[1].cy[0],/셀카 폴더/);
   const rng=()=>.5,game=createMarket(['A'],rng);
-  const captions=Array.from({length:4},()=>new Set());
+  const captions=accounts.map(()=>new Set());
   const headlines=new Set();
   for(let i=1;i<=6;i++){
     headlines.add(game.broadcast.title);
@@ -83,8 +84,56 @@ test('platform-specific stories rotate before repeating within a stock and chann
     step(game,0,'influence',{actions:emptyActions()},rng);
     step(game,0,'next',{},rng);
   }
-  assert.equal(headlines.size,6);
-  assert.ok(captions.every(list=>list.size===6));
+  assert.ok(headlines.size>=3);
+  assert.ok(captions.every(list=>list.size>=3));
+});
+
+test('seven media slots cover distinct stocks and balance sentiment, with unrelated SGJ and SNS posts',()=>{
+  const rng=seed(),seen=accounts.map(()=>new Set());
+  let idleNews=0,idlePosts=0;
+  for(let sample=0;sample<250;sample++){
+    const game=createMarket(['A'],rng),stories=[game.broadcast,...game.posts];
+    const positive=stories.filter(post=>post.direction===1).length;
+    const negative=stories.filter(post=>post.direction===-1).length;
+    const neutral=stories.filter(post=>post.symbol===null);
+    const subjects=stories.filter(post=>post.symbol!==null).map(post=>post.symbol);
+    assert.equal(new Set(subjects).size,subjects.length);
+    assert.ok(Math.abs(positive-negative)<=1);
+    assert.ok(neutral.length<=2&&neutral.every(post=>post.impact===0));
+    idleNews+=Number(game.broadcast.symbol===null);
+    idlePosts+=game.posts.filter(post=>post.symbol===null).length;
+    game.posts.forEach((post,i)=>{if(post.symbol!==null)seen[i].add(post.symbol)});
+  }
+  assert.ok(idleNews>0&&idlePosts>0);
+  assert.ok(seen.every(pool=>pool.size===stocks.length));
+});
+
+test('off-topic stories and their reactions never enter the price calculation',()=>{
+  const rng=()=>.001,game=createMarket(['Me'],rng),before=game.prices.slice();
+  game.broadcast={symbol:null,direction:0,impact:0,title:'쪽빛시 고라니 출몰'};
+  game.posts=accounts.map((_,account)=>({symbol:null,account,direction:0,impact:0,roll:.001,artVariant:0}));
+  step(game,0,'trade',{orders:emptyOrders()},rng);
+  const actions=emptyActions();actions[5][0]=10;
+  step(game,0,'influence',{actions},rng);
+  assert.deepEqual(game.prices,before);
+  assert.equal(marketView(game,0).history[0].posts[5].reactions.likes,10);
+  assert.equal(marketView(game,0).posts[5].art.tone,'idle');
+});
+
+test('a match in progress with four feeds can finish its action phase and pick up the two new forums',()=>{
+  const rng=seed(),game=createMarket(['A','B'],rng);
+  game.posts=game.posts.slice(0,4);
+  game.trusts=game.trusts.slice(0,4);
+  game.influences=game.influences.slice(0,4);
+  game.owners=game.owners.slice(0,4);
+  step(game,0,'trade',{orders:emptyOrders()},rng);
+  step(game,1,'trade',{orders:emptyOrders()},rng);
+  step(game,0,'influence',{actions:emptyActions().slice(0,4)},rng);
+  step(game,1,'influence',{actions:emptyActions()},rng);
+  assert.equal(marketView(game,0).history[0].posts.length,4);
+  step(game,0,'next',{},rng);
+  assert.equal(marketView(game,0).posts.length,6);
+  assert.equal(marketView(game,0).owners.length,6);
 });
 
 test('settled posts keep aggregated reactions and fictional comments in each platform voice',()=>{
@@ -101,6 +150,8 @@ test('settled posts keep aggregated reactions and fictional comments in each pla
   assert.ok(replies.some(reply=>reply.kind==='rumors'&&reply.text.includes('일진')));
   assert.ok(replies.some(reply=>reply.kind==='insults'&&reply.text.includes('도토리')));
   assert.equal(replies.reduce((sum,reply)=>sum+reply.copies,0),6);
+  assert.ok(postReplies(4,1,null,report.reactions).some(reply=>reply.text.includes('덬')));
+  assert.ok(postReplies(5,1,null,report.reactions).some(reply=>reply.text.includes('인증')));
 });
 
 test('a match keeps its sampled broadcasters and owners, with other seeds picking another cast',()=>{
@@ -202,13 +253,14 @@ for(const size of [1,10])test(`online market runs 12 rounds for ${size} seat(s) 
     if(expected===null)assert.equal(published.influenceReveal,null);
     else{
       assert.equal(published.influenceReveal.round,expected);
-      assert.equal(published.influenceReveal.social.length,4);
+      assert.equal(published.influenceReveal.social.length,6);
       assert.ok(published.influenceReveal.sgj>=5&&published.influenceReveal.sgj<=10);
     }
     assert.deepEqual(published.owners,started.owners);
     for(const post of published.posts){
       assert.deepEqual(Object.keys(post).sort(),['account','art','caption','symbol','title','voice']);
-      assert.ok(['upbeat','downbeat'].includes(post.art.tone));
+      assert.ok(['upbeat','downbeat','idle'].includes(post.art.tone));
+      assert.equal(post.symbol===null,post.art.tone==='idle');
       assert.ok(post.art.variant>=0&&post.art.variant<3);
     }
     for(const p of published.players)assert.deepEqual(Object.keys(p).sort(),['i','name','ready','watch']);
@@ -218,7 +270,7 @@ for(const size of [1,10])test(`online market runs 12 rounds for ${size} seat(s) 
     await Promise.all(keys.map(key=>go(key,'influence',round,'action',{actions:emptyActions()})));
     const results=await view(host.key);
     assert.equal(results.history.at(-1).changes.length,7);
-    assert.equal(results.history.at(-1).posts.length,4);
+    assert.equal(results.history.at(-1).posts.length,6);
     assert.ok(results.history.at(-1).changes.every(n=>Math.abs(n)<=28));
     assert.equal(results.history.length,round);
     assert.ok(results.history.every(report=>!Object.hasOwn(report,'influenceSnapshot')));
@@ -248,6 +300,8 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await handlers.submit({target:{dataset:{form:'practice'},name:'나',size:'4'},preventDefault(){}});
   assert.match(app.innerHTML,/SGJ/);
   assert.match(app.innerHTML,/신뢰도 100%/);
+  assert.match(app.innerHTML,/더꾸/);
+  assert.match(app.innerHTML,/디쓱갤/);
   assert.doesNotMatch(app.innerHTML,/영향력 특별 공개/);
   assert.match(app.innerHTML,/R1 \/ 12/);
   assert.doesNotMatch(app.innerHTML,/신뢰도 매수|신뢰도 동결|유료 행동/);
@@ -283,4 +337,6 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(profile.innerHTML,/가짜뉴스/);
   profile.click({target:{closest:()=>({dataset:{profile:'1'}})}});
   assert.match(profile.innerHTML,/네잎블로그 \/ 블로그/);
+  profile.click({target:{closest:()=>({dataset:{profile:'5'}})}});
+  assert.match(profile.innerHTML,/디쓱갤 \/ 개미 갤러리/);
 });

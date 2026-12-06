@@ -1,4 +1,4 @@
-import {editorial} from './editorial.js';
+import {editorial,neutralEditorial} from './editorial.js';
 
 export const stocks = [
   {symbol:'NDV', name:'엔디비움', industry:'AI 반도체', price:140},
@@ -15,6 +15,8 @@ export const accounts = [
   {platform:'네잎블로그', handle:'따봉이의 장마감노트', icon:'👍', color:'green'},
   {platform:'엑수', handle:'@호가레이더', icon:'×', color:'ink'},
   {platform:'싸이타운', handle:'주주 일기장', icon:'〰', color:'orange'},
+  {platform:'더꾸', handle:'지나가던꾸', icon:'♡', color:'fandom'},
+  {platform:'디쓱갤', handle:'개미갤 유동', icon:'▤', color:'gallery'},
 ];
 
 const ownersByPlatform = [
@@ -27,6 +29,10 @@ const ownersByPlatform = [
     {handle:'@차트야근중', signature:'새벽까지 타래 엶'}],
   [{handle:'주주 일기장', signature:'일촌평 ♡'}, {handle:'도토리 모으는 미니미', signature:'도토리 하나만 두고 가여…'},
     {handle:'종가 보고 우는 방', signature:'˚오늘도 방명록 열어둠˚'}],
+  [{handle:'지나가던꾸', signature:'덬들 의견 궁금해.'}, {handle:'무명의 더꾸', signature:'나만 그런 거면 조용히 스크랩할게…'},
+    {handle:'포카정리중인꾸', signature:'댓은 편하게 달아줘 ♡'}],
+  [{handle:'개미갤 유동', signature:'ㅇㅇ 일단 인증은 함'}, {handle:'허접차트고닉', signature:'반박시 댓글 ㄱ'},
+    {handle:'갤에사는개미', signature:'짤 주워가라'}],
 ];
 
 export const gestures = [
@@ -42,24 +48,38 @@ const integer = (n, lo, hi) => Number.isInteger(n) && n>=lo && n<=hi;
 const clone = x => structuredClone(x);
 const require = (condition, message) => { if (!condition) throw Object.assign(Error(message), {status:400}); };
 
-const channels=['insta','blog','x','cy'];
+const channels=['insta','blog','x','cy','duk','gall'];
 const storyWeights=[7,12,15,8,13,16];
 const voices = [
   {
     good:['요즘 이것만 씀 📸','장바구니에서 꺼내 봄','친구한테 바로 링크 보냄'],
     bad:['이거 산 분들 잠깐 모여 봐요 😬','언박싱 사고 났어요','추천했던 사람 일단 사과할게요'],
+    idle:['소소한 하루 저장','오늘 사진 한 장','별일 없는 날'],
   },
   {
     good:['따봉이의 실사용 메모','이웃 공개 사용기','사진과 같이 정리한 후기'],
     bad:['[내돈내산] 오늘 울면서 정리한 글','따봉이도 이 건은 일단 보류','이웃님들, 체크리스트 갱신합니다'],
+    idle:['이웃 공개 일상','산책 기록','가벼운 오늘 메모'],
   },
   {
     good:['헉 이거 찐임','인증 가져옴','이 얘기 타래 여는 중 🧵'],
     bad:['야 이거 누가 설명 좀','방금 봄. 나만 얼음 됨?','아니 이 타이밍에 이게 뜬다고?'],
+    idle:['아 심심하다','오늘의 뻘글','타래 아님 그냥 얘기'],
   },
   {
     good:['오늘의 기분 ˚설렘˚','☆ 주주일기 드디어 반짝임 ☆','내 미니미 오늘도 웃는다 ^_^'],
     bad:['오늘의 기분 ˚눈물˚','방명록에 위로 좀 남겨주세여','내 포트폴리오는 지금 비 오는 중 ☂'],
+    idle:['˚ 오늘도 미니홈피 ˚','할 일 없ㄷr…','방명록 열어둠'],
+  },
+  {
+    good:['덬들 이거 후기 봤어?','이거 나만 이제 알았어?','같이 볼 덬 모여봐 ♡'],
+    bad:['이거 혹시 나만 당황함?','나 이 후기 보고 좀 놀랐어','덬들아 원문 보고 얘기하자'],
+    idle:['덬들 뭐해','잡담 하나만 해도 돼?','지나가는 덬들 안녕'],
+  },
+  {
+    good:['ㅇㅇ 실물 인증 들고옴','야 이건 좀 된다','이거 주작 아니고 직접 봄'],
+    bad:['야 갤 켜봐 이거 실화냐','짤부터 봐라 말이 안 나옴','ㅇㅇ 이거 망한 거 맞냐'],
+    idle:['갤 왜 조용함','뻘글임','심심한 유동 들어와라'],
   },
 ];
 
@@ -72,28 +92,51 @@ export function changeTrust(value, delta) {
   return (next-1)%100+1;
 }
 
-function story(game,symbol,channel,rng){
-  const list=editorial[symbol][channel];
+function story(game,symbol,channel,direction,rng){
+  const neutral=direction===0;
+  const list=neutral?neutralEditorial[channel]:editorial[symbol][channel];
   const seen=game.seenStories??={};
-  const key=channel+':'+symbol;
-  const previous=seen[key]||[];
-  const available=list.map((_,i)=>i).filter(i=>!previous.includes(i));
-  const index=pick(available.length?available:list.map((_,i)=>i),rng);
-  seen[key]=[...(available.length?previous:[]),index];
-  return {symbol,body:list[index],direction:index<3?1:-1,impact:storyWeights[index],index};
+  const key=channel+':'+(neutral?'idle':symbol);
+  const eligible=list.map((_,i)=>i).filter(i=>neutral||(direction>0?i<3:i>=3));
+  let previous=seen[key]||[];
+  let available=eligible.filter(i=>!previous.includes(i));
+  if(!available.length){
+    previous=previous.filter(i=>!eligible.includes(i));
+    available=eligible;
+  }
+  const index=pick(available,rng);
+  seen[key]=[...previous,index];
+  return {symbol:neutral?null:symbol,body:list[index],direction,impact:neutral?0:storyWeights[index],index};
+}
+
+function shuffled(items,rng){
+  const result=items.slice();
+  for(let i=result.length-1;i>0;i--){
+    const j=Math.floor(rng()*(i+1));
+    [result[i],result[j]]=[result[j],result[i]];
+  }
+  return result;
+}
+
+function roundDirections(rng){
+  const pickNeutral=rng();
+  const neutral=pickNeutral<.30?0:pickNeutral<.88?1:2;
+  const trade=stocks.length-neutral;
+  const positive=Math.floor(trade/2)+(trade%2===1&&rng()<.5?1:0);
+  return shuffled([...Array(positive).fill(1),...Array(trade-positive).fill(-1),...Array(neutral).fill(0)],rng);
 }
 
 function startRound(game, rng) {
   const {owners}=marketSettings(game);
-  const symbols = stocks.map((_,i) => i);
-  const headlineStock = pick(symbols,rng);
-  const news=story(game,headlineStock,'news',rng);
-  game.broadcast={symbol:headlineStock,title:stocks[headlineStock].name+' · '+news.body,direction:news.direction,impact:news.impact};
+  const symbols=shuffled(stocks.map((_,i)=>i),rng), directions=roundDirections(rng);
+  const news=story(game,symbols[0],'news',directions[0],rng);
+  game.broadcast={symbol:news.symbol,title:news.symbol===null?news.body:stocks[news.symbol].name+' · '+news.body,
+    direction:news.direction,impact:news.impact};
   game.posts = accounts.map((_,i) => {
-    // One independent pick per account, so several accounts may cover the same stock.
-    const {symbol,body,direction,impact,index}=story(game,pick(symbols,rng),channels[i],rng);
+    const {symbol,body,direction,impact,index}=story(game,symbols[i+1],channels[i],directions[i+1],rng);
     const voice = voices[i];
-    const heading=i===0&&symbol===0&&index===0?'오늘 데일리룩에 그래픽카드 💅':pick(direction>0?voice.good:voice.bad,rng);
+    const heading=i===0&&symbol===0&&index===0?'오늘 데일리룩에 그래픽카드 💅':
+      pick(direction===0?voice.idle:direction>0?voice.good:voice.bad,rng);
     return {symbol,title:heading,account:i,roll:rng(),artVariant:index%3,voice:heading,direction,impact,
       caption:(body+' '+owners[i].signature).trim()};
   });
@@ -125,8 +168,9 @@ function marketSettings(game){
   const seed=game.players.map(player=>player.name).join('/').split('').reduce((n,char)=>(n*31+char.charCodeAt(0))>>>0,0);
   return {
     broadcastInfluence:game.broadcastInfluence??5+seed%6,
-    influences:game.influences??accounts.map((_,i)=>12+(seed>>>(i*4))%17),
-    owners:game.owners??accounts.map(({handle})=>({handle,signature:''})),
+    influences:accounts.map((_,i)=>game.influences?.[i]??12+(seed>>>(i*4))%17),
+    trusts:accounts.map((_,i)=>game.trusts?.[i]??15+(seed>>>(i*4))%72),
+    owners:accounts.map(({handle},i)=>game.owners?.[i]??{handle,signature:''}),
   };
 }
 
@@ -153,7 +197,7 @@ export function marketReaction(influence, strength, rng=Math.random){
 
 const openPost=({symbol,title,account,voice,caption,direction,artVariant})=>({
   symbol,title,account,voice,caption,
-  ...(Number.isInteger(artVariant)?{art:{tone:direction>0?'upbeat':'downbeat',variant:artVariant}}:{}),
+  ...(Number.isInteger(artVariant)?{art:{tone:direction===0?'idle':direction>0?'upbeat':'downbeat',variant:artVariant}}:{}),
 });
 const snapshotRounds = [3,6,9];
 
@@ -177,21 +221,24 @@ function socialDelta(votes){
 
 function settle(game, rng) {
   const settings=marketSettings(game);
-  const rows=accounts.map((_,i)=>game.players.map(player=>player.action[i]));
+  const noActions=gestures.map(()=>0);
+  const rows=accounts.map((_,i)=>game.players.map(player=>player.action[i]??noActions));
   const votes=rows.map(list=>list.map(row=>row.reduce((sum,count,j)=>sum+count*gestures[j].points,0)));
   const reactions=rows.map(list=>{
     const [likes,reposts,insults,rumors]=gestures.map((_,i)=>list.reduce((sum,row)=>sum+row[i],0));
     return {likes,reposts,insults,rumors};
   });
-  game.trusts=game.trusts.map(trust=>changeTrust(trust,Math.floor(rng()*7)-3));
+  game.trusts=settings.trusts.map(trust=>changeTrust(trust,Math.floor(rng()*7)-3));
   game.influences=settings.influences.map((influence,i)=>
     bounded(influence+socialDelta(votes[i])+Math.floor(rng()*7)-3,1,100));
   const moves=stocks.map(()=>0);
   const verified=game.broadcast;
-  moves[verified.symbol]+=marketReaction(settings.broadcastInfluence,verified.direction*verified.impact,rng);
+  const newsMove=marketReaction(settings.broadcastInfluence,verified.direction*verified.impact,rng);
+  if(verified.symbol!==null)moves[verified.symbol]+=newsMove;
   for(const post of game.posts){
     const strength=postMove(game.trusts[post.account],post.direction,post.impact,post.roll);
-    moves[post.symbol]+=marketReaction(game.influences[post.account],strength,rng);
+    const move=marketReaction(game.influences[post.account],strength,rng);
+    if(post.symbol!==null)moves[post.symbol]+=move;
   }
   const before=game.prices;
   game.prices=before.map((price,i)=>bounded(Math.round(price*(1+moves[i]/100)),
@@ -221,7 +268,7 @@ export function marketAction(game, index, input, rng = Math.random) {
   }else if(input.action==='influence'){
     require(game.phase==='action'&&!player.action,'아직 행동할 수 없거나 배분이 확정됐습니다.');
     const actions=input.actions;
-    require(Array.isArray(actions)&&actions.length===accounts.length&&actions.every(row=>
+    require(Array.isArray(actions)&&(actions.length===accounts.length||(game.posts.length===4&&actions.length===4))&&actions.every(row=>
       Array.isArray(row)&&row.length===gestures.length&&row.every(n=>integer(n,0,player.gauge))), '영향력 배분을 확인하세요.');
     const spent=actionCost(actions);
     require(spent<=player.gauge,'영향력 게이지가 부족합니다.');
