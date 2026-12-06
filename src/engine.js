@@ -15,7 +15,12 @@ function canFinish(a,r,total){if(r>total)return total!==5||sum(a)===0;if(sum(a)<
 function feasible(a,cs,r,total){return combos(a,r,total,cs).filter(x=>canFinish(subtract(a,x),r+1,total))}
 function mandatory(a,cs,r,total){let all=feasible(a,cs,r,total);return TYPES.map(t=>all.length?Math.min(...all.map(x=>x.filter(c=>c.t===t).length)):0)}
 function initialBoard(rng=Math.random){let a=Array(10).fill(1);for(let i=0;i<10;i++){let q=a.flatMap((v,j)=>v<4?[j]:[]);a[q[Math.floor(rng()*q.length)]]++}return a}
-function fresh(total=5,start=5,board=initialBoard(),first=0,startNeg=5){return {version:18.3,total,start,startNeg,round:1,board,teams:[{pos:start,neg:startNeg},{pos:start,neg:startNeg}],choices:[null,null],plans:[null,null],history:[],phase:'public',first,spy:[[],[]],pending:[null,null]}}
+const slots = count => Array(count).fill(null);
+function fresh(total=5,start=5,board=initialBoard(),first=0,startNeg=5,count=2){
+  const teams=Array.from({length:count},()=>({pos:start,neg:startNeg}));
+  return {version:18.3,total,start,startNeg,round:1,board,teams,choices:slots(count),plans:slots(count),
+    history:[],spy:Array.from({length:count},()=>[]),phase:'public',first,pending:slots(count)};
+}
 function prev(s){return s.history.at(-1)}
 function bulletCount(s,i){return prev(s)?.effective[i].some(c=>effect(c)==='reload')?2:1}
 function hidden(s){return new Set((prev(s)?.effective||[]).flat().filter(c=>effect(c)==='secret').map(c=>c.z))}
@@ -25,26 +30,45 @@ function spyAnswer(s,i,c) {
   const legacyZone = c.locked && validZ(c.z);
   const allowed = ACTION_TARGETS.includes(c.target) || (legacyZone && c.target === 'secret');
   if (!history || c.r >= s.round || !allowed || !available('spy',s.round,s.total)) return null;
-  return history.plans[1-i].some(card => {
+  return history.plans.some((cards,op) => op !== i && cards.some(card => {
     if (card.t !== c.target) return false;
     if (!legacyZone) return true;
     if (card.t === 'bounty') return !!card.mods[c.z];
     if (card.t === 'swap') return card.z === c.z || card.to === c.z;
     return card.z === c.z;
-  });
+  }));
 }
 function betCap(s,i,t){return Math.min(5,s.teams[i][t==='negative'?'neg':'pos'])}
 function validAlloc(a,min=0,max=3){return Array.isArray(a)&&a.length===10&&a.every(Number.isInteger)&&sum(a.map(Math.abs))>=min&&sum(a.map(Math.abs))<=max}
 function validChoice(s,c){return c&&validZ(c.z)&&Array.isArray(c.grant)&&c.grant.length===10&&c.grant.every(Number.isInteger)&&sum(c.grant.map(Math.abs))<=(s.round<s.total?3:0)}
 function validate(s,i,cs){if(cs.length!==3||!localOK(cs,s.round,s.total)||cs.some(c=>!effect(c)))return '사용 가능한 카드 3장 필요';if(!feasible(remaining(s,i),cs,s.round,s.total).length)return '남은 카드의 기한 또는 수량 위반';for(const c of cs){let e=effect(c);if(['reverse','swap','vest','secret'].includes(e)&&!validZ(c.z))return name(e)+' 구역 필요';if(e==='swap'&&(!validZ(c.to)||c.to===c.z))return '다른 교환 구역 필요';if(e==='bounty'&&!validAlloc(c.mods,1,3))return '현상금 조작 절댓값 합계 1~3 필요';if(e==='spy'&&(!c.locked||typeof c.used!=='boolean'||c.used!==spyAnswer(s,i,c)))return '염탐 즉시 조회 필요';if(e==='counter'&&(!TYPES.includes(c.target)||c.target==='spy'||!validZ(c.z)))return '저지 카드 및 타겟 번호 필요';if(isBet(e)&&(!Array.isArray(c.bets)||c.bets.length!==10||c.bets.some(v=>!Number.isInteger(v)||v<0)||sum(c.bets)>betCap(s,i,e)))return '베팅 수량 오류'}return ''}
 function crack(x){let p=Math.max(0,x),n=Math.max(0,-x),pc=Math.max(0,p-10),nc=Math.max(0,n-10);return {p:p-pc+nc,n:n-nc+pc,pc,nc,delta:x-2*pc+2*nc}}
-function settle(s){let plans=cp(s.plans), blocked=[new Set(),new Set()],blocks=[];
+function settle(s){let plans=cp(s.plans), blocked=plans.map(()=>new Set()),blocks=[];
 // Match the selected card type AND zone. A match cancels the entire physical card.
 function matches(c,q,op){if(q.t!==c.target||q.t==='spy')return false;if(q.t==='bounty')return !!q.mods[c.z];if(isBet(q.t))return q.bets[c.z]>0;if(q.t==='swap')return q.z===c.z||q.to===c.z;if(q.t==='reload')return s.choices[op].z===c.z;return q.z===c.z}
-function counterPass(priority){let hits=[];for(let i=0;i<2;i++)for(let j=0;j<plans[i].length;j++){let c=plans[i][j];if(effect(c)!=='counter'||blocked[i].has(j))continue;let candidates=plans[1-i].map((q,k)=>[q,k]).filter(([q,k])=>matches(c,q,1-i)&&!blocked[1-i].has(k)&&!hits.some(h=>h[2]===1-i&&h[3]===k));let found=candidates.find(([q])=>priority?(effect(q)==='counter'):effect(q)!=='counter');if(found&&!blocks.some(h=>h[0]===i&&h[1]===j))hits.push([i,j,1-i,found[1]])}for(const h of hits){blocked[h[2]].add(h[3]);blocks.push(h)}}counterPass(true);counterPass(false);
+function counterPass(priority){
+  const hits=[];
+  const count=plans.length;
+  for(let offset=0;offset<count;offset++){
+    const i=(s.round-1+offset)%count;
+    for(const [j,c] of plans[i].entries()){
+      if(c.t!=='counter'||blocked[i].has(j)||blocks.some(h=>h[0]===i&&h[1]===j))continue;
+      for(let step=1;step<count;step++){
+        const op=(i+step)%count;
+        const k=plans[op].findIndex((q,k)=>(q.t==='counter')===priority && matches(c,q,op) &&
+          !blocked[op].has(k) && !hits.some(h=>h[2]===op&&h[3]===k));
+        if(k<0)continue;
+        hits.push([i,j,op,k]);
+        break;
+      }
+    }
+  }
+  for(const h of hits){blocked[h[2]].add(h[3]);blocks.push(h)}
+}
+counterPass(true);counterPass(false);
 let effective=plans.map((cs,i)=>cs.filter((c,j)=>!blocked[i].has(j))), all=effective.flat(), actual=s.board.slice();for(const c of all.filter(c=>effect(c)==='bounty'))c.mods.forEach((v,z)=>actual[z]+=v);let swaps=all.filter(c=>effect(c)==='swap'), canceled=swaps.map((c,i)=>swaps.some((q,j)=>i!==j&&[q.z,q.to].some(z=>z===c.z||z===c.to)));swaps.forEach((c,i)=>{if(!canceled[i])[actual[c.z],actual[c.to]]=[actual[c.to],actual[c.z]]});for(const c of all.filter(c=>effect(c)==='reverse'))actual[c.z]*=-1;
-let shielded=[...new Set(all.filter(c=>effect(c)==='vest').map(c=>c.z))], shots=s.choices.map((c,i)=>Array(bulletCount(s,i)).fill(c.z)), rows=s.teams.map((start,i)=>{let hits=shots[i].map(z=>shielded.includes(z)?0:actual[z]),cv=[crack(sum(hits))],b=effective[i].find(c=>isBet(effect(c))), mode=b?effect(b):'none',stake=b?sum(b.bets):0,win=b?sum([...new Set(shots[1-i])].map(z=>b.bets[z])):0,neg=mode==='negative',shotPos=sum(cv.map(x=>x.p)),shotNeg=sum(cv.map(x=>x.n)),publicReceived=shotPos+shotNeg+(mode==='positive'?2*win:0),posIn=shotPos+(neg?win:2*win),negIn=shotNeg+(neg?stake-win:0),posOut=neg?0:stake,negOut=neg?stake:0,end={pos:start.pos+posIn-posOut,neg:start.neg+negIn-negOut};let betDelta=neg?2*win:2*win-stake;return {start:cp(start),hits,shotNet:sum(cv.map(x=>x.delta)),hit:sum(hits),stake,win,mode,shotPos,shotNeg,publicReceived,posIn,negIn,posOut,negOut,end,net:net(end),delta:net(end)-net(start),betDelta,posCrack:sum(cv.map(x=>x.pc)),negCrack:sum(cv.map(x=>x.nc))}});let next=actual.map((v,z)=>v+sum(s.choices.map(c=>c.grant[z])));return {round:s.round,base:s.board.slice(),startDisplay:display(s),actual,display:actual.map((v,z)=>hidden(s).has(z)?null:v),next,plans,effective,blocks,swapConflict:canceled.some(Boolean),shielded,shots,choices:cp(s.choices),rows}}
-function advance(s,h){s.history.push(h);s.teams=h.rows.map(r=>cp(r.end));s.board=h.next.slice();s.round++;s.choices=[null,null];s.plans=[null,null];s.pending=[null,null];s.spy=[[],[]];s.phase=s.round>s.total?'end':'public';if(s.phase==='end')s.round=s.total;return s}
+let shielded=[...new Set(all.filter(c=>effect(c)==='vest').map(c=>c.z))], shots=s.choices.map((c,i)=>Array(bulletCount(s,i)).fill(c.z)), rows=s.teams.map((start,i)=>{let hits=shots[i].map(z=>shielded.includes(z)?0:actual[z]),cv=[crack(sum(hits))],b=effective[i].find(c=>isBet(effect(c))), mode=b?effect(b):'none',stake=b?sum(b.bets):0,win=b?sum([...new Set(s.choices.flatMap((choice,op)=>op===i?[]:[choice.z]))].map(z=>b.bets[z])):0,neg=mode==='negative',shotPos=sum(cv.map(x=>x.p)),shotNeg=sum(cv.map(x=>x.n)),publicReceived=shotPos+shotNeg+(mode==='positive'?2*win:0),posIn=shotPos+(neg?win:2*win),negIn=shotNeg+(neg?stake-win:0),posOut=neg?0:stake,negOut=neg?stake:0,end={pos:start.pos+posIn-posOut,neg:start.neg+negIn-negOut};let betDelta=neg?2*win:2*win-stake;return {start:cp(start),hits,shotNet:sum(cv.map(x=>x.delta)),hit:sum(hits),stake,win,mode,shotPos,shotNeg,publicReceived,posIn,negIn,posOut,negOut,end,net:net(end),delta:net(end)-net(start),betDelta,posCrack:sum(cv.map(x=>x.pc)),negCrack:sum(cv.map(x=>x.nc))}});let next=actual.map((v,z)=>v+sum(s.choices.map(c=>c.grant[z])));return {round:s.round,base:s.board.slice(),startDisplay:display(s),actual,display:actual.map((v,z)=>hidden(s).has(z)?null:v),next,plans,effective,blocks,swapConflict:canceled.some(Boolean),shielded,shots,choices:cp(s.choices),rows}}
+function advance(s,h){s.history.push(h);s.teams=h.rows.map(r=>cp(r.end));s.board=h.next.slice();s.round++;const count=s.teams.length;s.choices=slots(count);s.plans=slots(count);s.pending=slots(count);s.spy=Array.from({length:count},()=>[]);s.phase=s.round>s.total?'end':'public';if(s.phase==='end')s.round=s.total;return s}
 
 
 export {CARDS,SEQ,CARD_GROUPS,ACTION_TARGETS,TYPES,Z,cp,sum,net,isBet,validZ,available,remaining,feasible,mandatory,initialBoard,fresh,bulletCount,display,spyAnswer,betCap,validAlloc,validChoice,validate,settle,advance};
