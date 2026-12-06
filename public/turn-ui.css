@@ -54,6 +54,7 @@
 }
 
 .grant-header { padding: 12px 14px 8px; }
+.grant-header, .turn-dialog > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; }
 .grant-header h2, .grant-header p { margin: 0; }
 .grant-header p { color: #d4c1a8; font-size: 13px; }
 .grant-desk {
@@ -89,8 +90,21 @@
   line-height: 1;
 }
 
-.grant-token b { font-size: 17px; }
-.grant-token small { margin-top: 2px; color: inherit; font-size: 11px; }
+.grant-token b { margin-top: 2px; font-size: clamp(14px, 4.3vw, 21px); font-variant-numeric: tabular-nums; }
+.grant-token small { color: inherit; font-size: 10px; }
+.grant-token-change {
+  position: absolute;
+  bottom: -6px;
+  right: -4px;
+  min-width: 2em;
+  padding: 2px;
+  border-radius: 4px;
+  background: #9ee1b7;
+  color: #182d20;
+  font-size: 10px;
+  font-weight: 800;
+  pointer-events: none;
+}
 .grant-desk button.grant-token[aria-pressed="true"] {
   z-index: 1;
   outline: 2px solid #f5cf87;
@@ -143,6 +157,51 @@ body:has(.turn-dialog[open]) { overflow: hidden; }
 .turn-dialog .op-card-desc { font-size: 11px; }
 .turn-summary { margin: 0 0 10px; padding-left: 22px; }
 .turn-summary li + li { margin-top: 4px; }
+
+.turn-peek-button {
+  min-height: 44px;
+  padding: 5px 8px;
+  border-color: #c1a16e;
+  background: #25251d;
+  color: #f6dda9;
+  font-size: 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.turn-peek-button[aria-expanded="true"] { border-color: #ffe2a3; }
+.turn-peek-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 14px 10px;
+  border: 0;
+  background: #060a0bcc;
+  color: #f1eee3;
+  pointer-events: none;
+  place-items: center;
+}
+
+.turn-peek-overlay:not([hidden]) { display: grid; }
+.turn-peek-panel {
+  width: min(100%, 480px);
+  padding: 10px;
+  border: 1px solid #c1a16e;
+  border-radius: 12px;
+  background: #142027;
+  box-shadow: 0 10px 32px #0009;
+}
+
+.turn-peek-heading { display: flex; justify-content: space-between; gap: 8px; }
+.turn-peek-heading strong { color: #ffe2a3; }
+.turn-peek-panel .turn-board { margin-bottom: 0; aspect-ratio: 2 / 1; background: #101a20; }
+.turn-peek-score { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; margin-top: 8px; font-size: 13px; }
 
 @media (max-width: 680px) and (pointer: coarse) {
   .turn-board {

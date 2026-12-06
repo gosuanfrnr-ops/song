@@ -78,6 +78,7 @@ function decideBot(v,difficulty='normal'){
 function lockBot(s){let v=botView(s),b=decideBot(v,s.difficulty);s.choices[1]=b.choice;for(let c of b.plan)if(c.t==='spy')c.used=spyAnswer(s,1,c);let e=validate(s,1,b.plan);if(e||!validChoice(s,b.choice))throw Error('봇 작전 오류: '+e);s.plans[1]=b.plan;return b}
 
 const MODE='SOLO', KEY='target180_v18_3_'+MODE, app=document.getElementById('app');
+turnUI.enableBoardPeek(app);
 let s=null,priv=null,err='',review=0,storageOK=true;
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
@@ -132,26 +133,27 @@ if(isBet(e)){let b=c.bets||Z(),cap=betCap(s,i,e);out+=`<div class="note">베팅 
 function soloTurnPopup(d,stock,m,issue){
   const back=btn('card-back','뒤로');
   const grant=s.choices[priv.i].grant;
+  const peek={values:display(s),shot:s.choices[priv.i].z,chips:s.teams[priv.i]};
   if(turnPanel==='group'){
     return turnUI.dialog(operationCards.groups[turnGroup].label+' · '+d.length+'/3장',
-      turnUI.categories(operationCards.groups,turnGroup)+turnUI.cardPage(cardPool(stock,d,m),turnPage),back,turnGroup);
+      turnUI.categories(operationCards.groups,turnGroup)+turnUI.cardPage(cardPool(stock,d,m),turnPage),back,turnGroup,peek);
   }
   if(turnPanel==='effect'&&d[turnIndex]){
     const card=d[turnIndex];
     const body=card.t==='reload'?'<p>다음 라운드에 같은 구역으로 2발을 격발합니다.</p>':fields(card,turnIndex);
     return turnUI.dialog(name(card.t)+' · 효과 설정',body,
-      back+btn('card-effect-done','설정 완료',!!cardIssue(card),'class="primary"'),operationCards.groupFor(card.t));
+      back+btn('card-effect-done','설정 완료',!!cardIssue(card),'class="primary"'),operationCards.groupFor(card.t),peek);
   }
   if(turnPanel==='review'&&d.length===3){
     const summary=`<ol class="turn-summary">${d.map(card=>`<li>${esc(cardIssue(card)?name(card.t)+' · '+cardIssue(card):cardText(card))}</li>`).join('')}</ol>
       <p>다음 라운드 현상금 배분 ${alloc(grant)}</p>${issue?`<p class="note">${esc(issue)}</p>`:''}`;
-    return turnUI.dialog('작전 카드 확인',summary,back+btn('submitCards',s.round<s.total?'다음 · 현상금 배분':'제출',!!issue,'class="primary"'));
+    return turnUI.dialog('작전 카드 확인',summary,back+btn('submitCards',s.round<s.total?'다음 · 현상금 배분':'제출',!!issue,'class="primary"'),'',peek);
   }
   return '';
 }
 function cardsUI(){
   const {i,d}=priv,stock=remaining(s,i),required=mandatory(stock,[],s.round,s.total);
-  if(turnPanel==='grant')return turnUI.grantDesk(display(s),s.choices[i].grant,grantZone,validAlloc);
+  if(turnPanel==='grant')return turnUI.grantDesk(display(s),s.choices[i].grant,grantZone,validAlloc,{shot:s.choices[i].z,chips:s.teams[i]});
   let issue='';
   try{issue=validate(s,i,d)}catch(error){issue=error.message}
   return `<div class="privatewrap"><div class="panel team${i}">

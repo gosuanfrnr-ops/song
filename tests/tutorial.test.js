@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setImmediate} from 'node:timers/promises';
+import '../public/turn-ui.js';
 
 test('tutorial uses the match screen, teaches all cards and advances to the real round-two board', async t => {
   const uiElement = () => ({
@@ -28,7 +29,7 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
       const attrs = [...selector.matchAll(/\[([^\]]+)\]/g)].map(([, attr]) => attr);
       return this.controls.find(button => (!selector.startsWith('.turn-dialog ') || button.inDialog) && attrs.every(attr => button.attrs.includes(attr))) ?? null;
     },
-    querySelectorAll() { return this.controls; },
+    querySelectorAll(selector) { return selector === 'button[data-act]' ? this.controls.filter(button => button.dataset.act) : this.controls; },
   };
   const dialog = {
     ...uiElement(), open: false,
@@ -73,7 +74,7 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   tab('guide');
 
   function enabled() {
-    const controls = app.controls.filter(control => !control.disabled);
+    const controls = app.controls.filter(control => control.dataset.act && !control.disabled);
     assert.equal(controls.length, 1);
     return controls[0];
   }
@@ -93,6 +94,8 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   await click('card-category', {group: 'action'});
   assert.equal((app.markup.match(/class="op-card-art"/g) ?? []).length, 4);
   assert.doesNotMatch(app.markup, /data-type="positive"/);
+  assert.match(app.markup, /data-board-peek aria-expanded="false"/);
+  assert.match(app.markup, /내 격발 4번/);
 
   let finishFlip;
   t.mock.method(globalThis.Target180Cards, 'flip', () => new Promise(resolve => { finishFlip = resolve; }));
@@ -119,9 +122,12 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.match(app.markup, /R1\/5 · 현상금 배분/);
   assert.doesNotMatch(app.markup, /RED · 비밀 작전|class="turn-dialog"/);
   assert.equal((app.markup.match(/class="grant-token"/g) ?? []).length, 10);
+  assert.match(app.markup, /<small>4번<\/small><b>\+4<\/b>/);
+  assert.match(app.markup, /내 격발 4번/);
   await click('grant-zone', {z: '3'});
   await click('grant-adjust', {d: '-1'});
-  assert.match(app.markup, /4번 · 배분 -1점/);
+  assert.match(app.markup, /4번 · 기존 \+4 \/ 배분 -1점/);
+  assert.match(app.markup, /<small>4번<\/small><b>\+4<\/b><span class="grant-token-change"[^>]*>-1/);
   await click('grant-submit');
   assert.match(app.markup, /우리 팀 비밀 정산/);
   assert.match(app.markup, /사격 양수칩 \/ 음수칩<\/td><td>10 \/ 3/);
@@ -136,4 +142,42 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.match(app.markup, /이번 사격 2발/);
   assert.match(dialog.innerHTML, /2라운드 · 바뀐 공용 보드/);
   assert.ok(app.controls.every(control => control.disabled));
+});
+
+test('holding the board button reveals the shot and releases on pointer up, cancellation and keyboard up', () => {
+  const callbacks = {};
+  const root = {addEventListener(type, handle) { callbacks[type] = handle; }};
+  const overlay = {
+    hidden: true, isConnected: true, open: false,
+    showPopover() { this.open = true; },
+    hidePopover() { this.open = false; },
+  };
+  const button = {
+    nextElementSibling: overlay,
+    closest: () => button,
+    setPointerCapture(id) { this.pointerId = id; },
+    setAttribute(_name, value) { this.expanded = value; },
+  };
+  const fire = (type, data = {}) => callbacks[type]({target: button, preventDefault() {}, stopPropagation() {}, ...data});
+  globalThis.Target180Turn.enableBoardPeek(root);
+
+  fire('pointerdown', {button: 0, pointerId: 23});
+  assert.equal(button.pointerId, 23);
+  assert.equal(button.expanded, 'true');
+  assert.equal(overlay.hidden, false);
+  assert.equal(overlay.open, true);
+  fire('pointerup', {pointerId: 24});
+  assert.equal(overlay.open, true);
+  fire('pointerup', {pointerId: 23});
+  assert.equal(button.expanded, 'false');
+  assert.equal(overlay.hidden, true);
+  assert.equal(overlay.open, false);
+
+  fire('pointerdown', {button: 0, pointerId: 25});
+  fire('pointercancel', {pointerId: 25});
+  assert.equal(overlay.hidden, true);
+  fire('keydown', {key: ' '});
+  assert.equal(overlay.hidden, false);
+  fire('keyup', {key: ' '});
+  assert.equal(overlay.hidden, true);
 });

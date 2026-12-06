@@ -2,6 +2,7 @@
   const order = ['prep', 'action', 'bet'];
   const pageSize = 4;
   const signed = n => n > 0 ? `+${n}` : String(n);
+  const bountyText = value => value === null ? '?' : signed(value);
 
   function board(values, selected) {
     return `<figure class="turn-board" aria-label="공용 현상금 보드">
@@ -10,13 +11,26 @@
         const angle = (zone + .5) * Math.PI / 10;
         return `<li class="turn-point${zone === selected ? ' turn-point-picked' : ''}${value === null ? ' turn-point-hidden' : value < 0 ? ' turn-point-negative' : ''}"
           style="--x:${(50 - 43 * Math.cos(angle)).toFixed(2)}%;--y:${(92 - 72 * Math.sin(angle)).toFixed(2)}%">
-          <small>${zone + 1}번</small><b>${value === null ? '?' : signed(value)}</b>
+          <small>${zone + 1}번</small><b>${bountyText(value)}</b>
         </li>`;
       }).join('')}</ol>
     </figure>`;
   }
 
-  function grantDesk(values, grant, selected, validAlloc) {
+  function boardPeek({values, shot, chips}) {
+    return `<div class="turn-peek">
+      <button type="button" class="turn-peek-button" data-board-peek aria-expanded="false" aria-controls="turn-peek-board">누르고 보드 보기</button>
+      <section id="turn-peek-board" class="turn-peek-overlay" popover="manual" aria-label="현재 공용 현상금" hidden>
+        <div class="turn-peek-panel">
+          <div class="turn-peek-heading"><b>공용 현상금</b><strong>내 격발 ${shot + 1}번</strong></div>
+          ${board(values, shot)}
+          <div class="turn-peek-score"><span>양수 ${chips.pos}</span><span>음수 ${chips.neg}</span><b>순점수 ${signed(chips.pos - chips.neg)}</b></div>
+        </div>
+      </section>
+    </div>`;
+  }
+
+  function grantDesk(values, grant, selected, validAlloc, player) {
     const used = grant.reduce((sum, value) => sum + Math.abs(value), 0);
     const adjust = delta => {
       if (selected < 0) return false;
@@ -24,22 +38,24 @@
       next[selected] += delta;
       return validAlloc(next);
     };
-    const target = selected < 0 ? '책상 위 구역을 선택하세요' : `${selected + 1}번 · 배분 ${signed(grant[selected])}점`;
+    const target = selected < 0 ? '책상 위 구역을 선택하세요' :
+      `${selected + 1}번 · 기존 ${bountyText(values[selected])} / 배분 ${signed(grant[selected])}점`;
     return `<section class="grant-turn" aria-labelledby="grant-title">
       <header class="grant-header">
-        <h2 id="grant-title" tabindex="-1">현상금 배분</h2>
-        <p>절댓값 합계 0~3점 · 다음 라운드부터 적용</p>
+        <div><h2 id="grant-title" tabindex="-1">현상금 배분</h2>
+          <p>절댓값 합계 0~3점 · 다음 라운드부터 적용</p></div>
+        ${boardPeek({values, ...player})}
       </header>
       <div class="grant-desk" role="group" aria-label="현상금을 배분할 구역">
         <div class="grant-arc" aria-hidden="true"></div>
         ${values.map((value, zone) => {
           const angle = (zone + .5) * Math.PI / 10;
-          const bounty = value === null ? '?' : signed(value);
+          const bounty = bountyText(value);
           const amount = grant[zone];
           return `<button type="button" class="grant-token" data-act="grant-zone" data-z="${zone}" aria-pressed="${zone === selected}"
             aria-label="${zone + 1}번 구역, 공용 현상금 ${bounty}, 배분 ${signed(amount)}점"
             style="--x:${(50 - 43 * Math.cos(angle)).toFixed(2)}%;--y:${(53 + 34 * Math.sin(angle)).toFixed(2)}%">
-            <b>${zone + 1}</b><small>${amount ? signed(amount) : '·'}</small>
+            <small>${zone + 1}번</small><b>${bounty}</b>${amount ? `<span class="grant-token-change" aria-hidden="true">${signed(amount)}</span>` : ''}
           </button>`;
         }).join('')}
       </div>
@@ -72,9 +88,9 @@
         <small>${page + 1} / ${pages}</small><button type="button" data-act="card-page" data-page="${page + 1}" ${page + 1 === pages ? 'disabled' : ''}>다음</button></div>` : ''}`;
   }
 
-  function dialog(title, body, actions, group = '') {
+  function dialog(title, body, actions, group = '', peek) {
     return `<dialog class="turn-dialog" aria-labelledby="turn-title"${group ? ` data-group="${group}"` : ''}>
-      <header><h3 id="turn-title" tabindex="-1">${title}</h3></header>
+      <header><h3 id="turn-title" tabindex="-1">${title}</h3>${peek ? boardPeek(peek) : ''}</header>
       <div class="turn-dialog-body">${body}</div>
       <footer>${actions}</footer>
     </dialog>`;
@@ -88,5 +104,66 @@
     dialog.querySelector('#turn-title').focus({preventScroll: true});
   }
 
-  globalThis.Target180Turn = {board, grantDesk, categories, cardPage, dialog, show};
+  function enableBoardPeek(root) {
+    let active;
+    const getButton = event => event.target.closest?.('button[data-board-peek]');
+    const isHoldKey = key => key === ' ' || key === 'Enter';
+    function hide() {
+      if (!active) return;
+      const {button, overlay} = active;
+      active = null;
+      if (overlay.isConnected) overlay.hidePopover?.();
+      overlay.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+    }
+
+    function reveal(button, mode, pointerId) {
+      hide();
+      const overlay = button.nextElementSibling;
+      if (!overlay) return;
+      active = {button, overlay, mode, pointerId};
+      overlay.hidden = false;
+      overlay.showPopover?.();
+      button.setAttribute('aria-expanded', 'true');
+    }
+
+    root.addEventListener('pointerdown', event => {
+      const button = getButton(event);
+      if (!button || event.button !== 0 || event.isPrimary === false) return;
+      event.preventDefault();
+      button.setPointerCapture?.(event.pointerId);
+      reveal(button, 'pointer', event.pointerId);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      root.addEventListener(type, event => { if (active?.pointerId === event.pointerId) hide(); });
+    }
+    root.addEventListener('contextmenu', event => { if (getButton(event)) event.preventDefault(); });
+    root.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && active) {
+        event.preventDefault();
+        event.stopPropagation();
+        hide();
+        return;
+      }
+      const button = getButton(event);
+      if (!button || !isHoldKey(event.key)) return;
+      event.preventDefault();
+      if (!event.repeat) reveal(button, 'key');
+    });
+    root.addEventListener('keyup', event => {
+      if (!isHoldKey(event.key) || !getButton(event)) return;
+      event.preventDefault();
+      if (active?.mode === 'key') hide();
+    });
+    root.addEventListener('click', event => {
+      const button = getButton(event);
+      if (!button || event.detail !== 0) return;
+      if (active?.button === button) hide();
+      else reveal(button, 'accessibility');
+    });
+    root.addEventListener('focusout', event => { if (event.target === active?.button) hide(); });
+    globalThis.addEventListener?.('blur', hide);
+  }
+
+  globalThis.Target180Turn = {board, grantDesk, categories, cardPage, dialog, show, enableBoardPeek};
 })();
