@@ -1,7 +1,7 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=forum-feed';
+} from './engine.js?v=account-events';
 import {postReplies} from './replies.js?v=thread-voices';
 
 const app=document.querySelector('#market');
@@ -37,7 +37,8 @@ function primer(){
     <p>뉴스를 보고 매수·매도를 확정한 뒤, 행동 턴에 SNS 계정의 영향력을 조절하세요. 라운드 끝에 종목별 등락률이 발표됩니다.</p>
     <p>SGJ 보도의 신뢰도는 100%이고, 영향력은 경기마다 5~10%로 정해집니다. 영향력은 소식에 시장이 반응할 확률입니다. 3라운드 수치는 4라운드에, 6라운드 수치는 6라운드 정산 직후에, 9라운드 수치는 10라운드에 공개됩니다.</p>
     <p>SNS 운영자와 시작 영향력은 경기마다 무작위로 정합니다. 신뢰도는 비공개이며, 낮으면 게시물의 효과가 약해지거나 방향이 뒤집힐 수 있습니다. 신뢰도 101%는 크랙으로 1%가 됩니다.</p>
-    <p>일곱 매체에 종목을 한 자리씩 배정합니다. 한 라운드에 최대 두 자리는 생활 뉴스나 잡담으로 바뀝니다. 종목 표시가 없는 소식은 이번 주가에 영향을 주지 않습니다.</p>
+    <p>일곱 매체에 종목을 한 자리씩 배정합니다. 한 라운드에 최대 두 자리는 주가에 영향이 없는 생활 뉴스나 잡담으로 바뀝니다.</p>
+    <p>수상·사과문 같은 계정 소식은 정산 때 해당 계정의 영향력을 최대 20%p 바꿉니다. 영향력이 오르면 그 계정이 지난 라운드에서 다룬 최근 종목 최대 3개에 작은 상승 압력이 생깁니다. 내려가면 하락 압력이 생깁니다.</p>
     <p>라운드마다 영향력 게이지 +${influencePerRound}점. 남긴 점수는 이월됩니다. 같은 계정에 같은 방향으로 행동하면 최대 3%p가 보태집니다.</p>
     <p>시작 현금 ${money(startCash)}원. ${totalRounds}라운드 종료 시 현금과 주식 평가액의 합을 비교합니다.</p>
   </details></div>`;
@@ -134,6 +135,9 @@ function commentThread(post,round){
 function profileEntry(post, round, expanded=false){
   const chest=accounts[post.account], stock=stocks[post.symbol];
   const title=post.voice||post.title;
+  if(post.accountEvent)return `<article class="profile-entry profile-account-event ${chest.color}">
+    <div class="profile-copy"><small>R${round} · 계정 소식</small><h3>${esc(title)}</h3><p>${esc(post.caption)}</p></div>
+  </article>`;
   return `<article class="profile-entry ${chest.color}">
     ${postThumbnail(post)}
     <div class="profile-copy"><small>R${round} · ${stock?.name||'잡담'}</small><h3>${esc(title)}</h3>
@@ -146,11 +150,13 @@ function profileEntry(post, round, expanded=false){
 function showProfile(index){
   const info=accounts[index];
   if(!profile||!info||!view)return;
-  const settledPosts=view.history.at(-1)?.round===view.round?view.history.at(-1).posts:null;
+  const currentReport=view.history.at(-1)?.round===view.round?view.history.at(-1):null;
   const entries=[
-    {round:view.round,posts:settledPosts||view.posts},
+    currentReport||{round:view.round,posts:view.posts,accountEvents:view.accountEvents},
     ...view.history.filter(h=>h.round<view.round&&h.posts).slice().reverse(),
-  ].flatMap(({round,posts})=>posts.filter(post=>post.account===index).map(post=>({round,post})));
+  ].flatMap(({round,posts,accountEvents=[]})=>[
+    ...accountEvents.map(event=>({...event,accountEvent:true})),...posts,
+  ].filter(post=>post.account===index).map(post=>({round,post})));
   profile.className='feed-profile '+info.color;
   profile.innerHTML=`<div class="profile-header">
     <strong>${info.platform} / ${profileTabs[index]}</strong><form method="dialog"><button>시장으로 돌아가기</button></form>
@@ -162,6 +168,25 @@ function showProfile(index){
     <div class="profile-archive">${entries.map(({post,round},i)=>profileEntry(post,round,i===0)).join('')}</div>`;
   if(!profile.open)profile.showModal();
   profile.scrollTop=0;
+}
+
+function accountNews(){
+  if(!view.accountEvents?.length)return '';
+  const report=view.history.at(-1);
+  const summaries=report?.round===view.round?report.accountEvents:null;
+  return `<section class="account-news"><div class="section-title"><h2>계정 소식</h2></div>
+    <div class="account-news-grid">${view.accountEvents.map(event=>{
+      const index=event.account, info=accounts[index];
+      const result=summaries?.find(item=>item.account===index);
+      const followUp=result?.symbols.length
+        ? `<small class="${color(result.trend)}">지난 글에 ${result.trend>0?'상승':'하락'} 압력 · ${result.symbols.map(i=>stocks[i].name).join(', ')}</small>`
+        : result?`<small>${result.trend?'주가에 반영할 지난 글 없음':'영향력 유지'}</small>`:'';
+      return `<article class="account-news-post ${info.color}">
+        <button type="button" data-profile="${index}" class="profile-link" aria-haspopup="dialog"><span class="account"><i class="account-avatar" aria-hidden="true"></i><b>${info.platform}</b><span>${esc(owner(index))} ↗</span></span></button>
+        <h3>${esc(event.title)}</h3><p>${esc(event.caption)}</p>${followUp}
+      </article>`;
+    }).join('')}</div>
+  </section>`;
 }
 
 function social(){
@@ -237,8 +262,12 @@ function marketTable(){
 }
 
 function results(){
+  const report=view.history.at(-1);
+  const swings=report?.round===view.round?report.changes.flatMap((change,i)=>Math.abs(change)>=12?[{change,i}]:[]):[];
+  const highlights=swings.length?`<div class="market-swings" aria-label="급등락 종목">${swings.sort((a,b)=>Math.abs(b.change)-Math.abs(a.change)).map(({change,i})=>
+    `<span class="${color(change)}"><b>${change>0?'급등':'급락'}</b> ${stocks[i].name} ${signed(change)}%</span>`).join('')}</div>`:'';
   if(view.phase==='end'){
-    return `<section class="market-panel leaderboard"><h2>최종 자산 순위</h2><ol>
+    return `${highlights}<section class="market-panel leaderboard"><h2>최종 자산 순위</h2><ol>
       ${view.ranking.map(p=>{
         const rank=view.ranking.findIndex(other=>other.worth===p.worth)+1;
         const tied=view.ranking.filter(other=>other.worth===p.worth).length>1;
@@ -247,7 +276,7 @@ function results(){
     </ol><a href="/stock/">새 게임</a></section>`;
   }
   if(view.phase==='result'){
-    return `<div class="round-control"><span>R${view.round} 종가 공개</span>${view.host?button('next','다음 라운드','','primary'):'<b>방장이 다음 라운드를 열기를 기다리는 중</b>'}</div>`;
+    return `${highlights}<div class="round-control"><span>R${view.round} 종가 공개</span>${view.host?button('next','다음 라운드','','primary'):'<b>방장이 다음 라운드를 열기를 기다리는 중</b>'}</div>`;
   }
   if(view.players[view.own.i].ready){
     return `<p class="waiting">제출 완료 · ${view.players.filter(p=>p.ready).length}/${view.players.length}명 준비</p>`;
@@ -268,7 +297,7 @@ function render(){
   if(view.phase==='lobby'){app.innerHTML=lobby()+status;return}
   app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span></div>
     <div><span>현금 <b>${money(view.own.cash)}원</b></span><span>총 자산 <b>${money(view.own.worth)}원</b></span></div>
-  </div>${results()}${broadcast()}${influenceBrief()}${social()}${watchBoard()}${marketTable()}${history()}${primer()}${status}`;
+  </div>${results()}${broadcast()}${influenceBrief()}${accountNews()}${social()}${watchBoard()}${marketTable()}${history()}${primer()}${status}`;
 }
 
 function useView(next){

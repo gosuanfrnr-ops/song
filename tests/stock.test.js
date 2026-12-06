@@ -7,7 +7,7 @@ import * as market from '../public/stock/engine.js';
 import {editorial,neutralEditorial} from '../public/stock/editorial.js';
 import {postReplies} from '../public/stock/replies.js';
 
-const {accounts,stocks,createMarket,changeTrust,emptyOrders,emptyActions,marketAction,marketView,playBots,postMove,marketReaction,totalRounds}=market;
+const {accounts,stocks,createMarket,changeTrust,emptyOrders,emptyActions,marketAction,marketView,playBots,postMove,marketReaction,totalRounds,priceMoveLimit}=market;
 const step=(game,i,action,data={},rng)=>marketAction(game,i,{action,...data,round:game.round,phase:game.phase},rng);
 const seed=()=>{
   let state=5617;
@@ -27,7 +27,7 @@ test('market has independent stocks and credibility can suppress or reverse an u
   assert.ok(stocks.some(stock=>stock.name==='아모르블룸'));
   assert.ok(!stocks.some(stock=>stock.name==='마이크로소프톤'));
   const rolls=[.01,.5,.5,.5,.04,.8];
-  assert.equal(marketReaction(5,10,()=>rolls.shift()),8);
+  assert.equal(marketReaction(5,10,()=>rolls.shift()),10.8);
   assert.equal(marketReaction(5,10,rng),0);
   game.broadcastInfluence=5;
   game.broadcast={symbol:0,direction:1,impact:10};
@@ -36,7 +36,7 @@ test('market has independent stocks and credibility can suppress or reverse an u
   step(game,0,'trade',{orders:emptyOrders()},rng);
   let draw=0;
   step(game,0,'influence',{actions:emptyActions()},()=>draw++===12?.01:.5);
-  assert.equal(game.prices[0],144);
+  assert.equal(game.prices[0],145_600);
   assert.deepEqual(game.prices.slice(1),before.slice(1));
 });
 
@@ -44,14 +44,14 @@ test('cash, removal of trust orders, independent influence and carry-over are va
   const rng=()=>.5,game=createMarket(['A','B'],rng);
   game.trusts[1]=99;
   assert.throws(()=>step(game,0,'trade',{orders:[8,0,0,0,0,0,0]},rng),/잔액/);
-  assert.equal(game.players[0].cash,1000);
+  assert.equal(game.players[0].cash,1_000_000);
   const orders=emptyOrders();
   orders[0]=2;
   assert.throws(()=>step(game,0,'trade',{orders,perk:{kind:'freeze',account:0}},rng),/주식 주문만/);
   assert.throws(()=>step(game,0,'trade',{orders,perk:{kind:'boost',account:1}},rng),/주식 주문만/);
   step(game,0,'trade',{orders},rng);
   step(game,1,'trade',{orders:emptyOrders()},rng);
-  assert.equal(game.players[0].cash,720);
+  assert.equal(game.players[0].cash,720_000);
   assert.equal(marketView(game,0).frozen,undefined);
   const actions=emptyActions();
   actions[0][0]=1;
@@ -119,6 +119,49 @@ test('off-topic stories and their reactions never enter the price calculation',(
   assert.deepEqual(game.prices,before);
   assert.equal(marketView(game,0).history[0].posts[5].reactions.likes,10);
   assert.equal(marketView(game,0).posts[5].art.tone,'idle');
+});
+
+test('account events follow up on distinct older stocks in order and hide the influence change',()=>{
+  const rng=()=>.5,game=createMarket(['Me'],rng);
+  game.round=6;
+  game.influences[1]=95;
+  game.influences[2]=40;
+  game.history=[0,1,2,2,null].map((symbol,i)=>({round:i+1,posts:[{account:1,symbol},{account:2,symbol:4}]}));
+  game.broadcast={symbol:null,direction:0,impact:0};
+  game.posts=accounts.map((_,account)=>({symbol:5,account,direction:1,impact:0,roll:.5}));
+  game.accountEvents=[
+    {account:1,title:'파워블로그 수상',caption:'상패를 받았다',delta:20},
+    {account:2,title:'정정 타래',caption:'정정문을 올렸다',delta:-20},
+  ];
+  assert.deepEqual(marketView(game,0).accountEvents.map(Object.keys),Array(2).fill(['account','title','caption']));
+  const before=[...game.prices];
+  step(game,0,'trade',{orders:emptyOrders()},rng);
+  step(game,0,'influence',{actions:emptyActions()},rng);
+  const result=marketView(game,0);
+  assert.equal(result.influenceReveal.social[1],100);
+  assert.equal(result.influenceReveal.social[2],20);
+  assert.equal(result.prices[5],before[5]);
+  assert.equal(result.history.at(-1).changes[2],1);
+  assert.equal(result.history.at(-1).changes[4],-4);
+  assert.deepEqual(result.history.at(-1).accountEvents.map(({trend,symbols})=>[trend,symbols]),[[1,[2,1,0]],[-1,[4]]]);
+  assert.ok(result.history.at(-1).accountEvents.every(event=>!Object.hasOwn(event,'delta')));
+});
+
+test('legacy prices, cash and previous closing prices scale once without changing the holdings',()=>{
+  const rng=()=>.5,game=createMarket(['Me'],rng);
+  delete game.priceScale;
+  game.prices=game.prices.map(price=>price/1000);
+  game.players[0].cash=720;
+  game.players[0].shares[0]=2;
+  game.history=[{round:1,prices:[...game.prices],before:[...game.prices],changes:emptyOrders()}];
+  const results=marketView(game,0);
+  assert.equal(results.own.cash,720_000);
+  assert.equal(results.own.worth,1_000_000);
+  assert.equal(results.history[0].before[0],140_000);
+  assert.equal(results.history[0].prices[0],140_000);
+  assert.deepEqual(marketView(game,0),results);
+  step(game,0,'trade',{orders:[-1,0,0,0,0,0,0]},rng);
+  assert.equal(game.players[0].cash,860_000);
 });
 
 test('a match in progress with four feeds can finish its action phase and pick up the two new forums',()=>{
@@ -291,7 +334,7 @@ for(const size of [1,10])test(`online market runs 12 rounds for ${size} seat(s) 
     const results=await view(host.key);
     assert.equal(results.history.at(-1).changes.length,7);
     assert.equal(results.history.at(-1).posts.length,6);
-    assert.ok(results.history.at(-1).changes.every(n=>Math.abs(n)<=28));
+    assert.ok(results.history.at(-1).changes.every(n=>Math.abs(n)<=priceMoveLimit));
     assert.equal(results.history.length,round);
     assert.ok(results.history.every(report=>!Object.hasOwn(report,'influenceSnapshot')));
     if([4,6,10].includes(round))assert.equal(results.influenceReveal.round,round===6?6:expected);
@@ -311,7 +354,8 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   const code=readFileSync(new URL('../public/stock/app.js',import.meta.url),'utf8').replace(/^import \{[\s\S]*?\} from '\.\/[^']+';\r?\n/gm,'');
   const handlers={},saved=new Map(),app={addEventListener(event,handler){handlers[event]=handler},querySelector(){return null}};
   const profile={showModal(){this.open=true},addEventListener(_,handler){this.click=handler}};
-  const context=createContext({...market,postReplies,URL,location:new URL('https://game.test/stock/?mode=practice'),
+  const context=createContext({...market,postReplies,URL,createMarket:names=>createMarket(names,()=>.6),
+    location:new URL('https://game.test/stock/?mode=practice'),
     document:{querySelector:selector=>selector==='#market'?app:profile},localStorage:{getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)},
     FormData:class{constructor(fields){this.fields=fields}get(name){return this.fields[name]}},
   });
@@ -322,6 +366,8 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/신뢰도 100%/);
   assert.match(app.innerHTML,/더꾸/);
   assert.match(app.innerHTML,/디쓱갤/);
+  assert.match(app.innerHTML,/1,000,000원/);
+  assert.match(app.innerHTML,/<h2>계정 소식<\/h2>/);
   assert.doesNotMatch(app.innerHTML,/영향력 특별 공개/);
   assert.match(app.innerHTML,/R1 \/ 12/);
   assert.doesNotMatch(app.innerHTML,/신뢰도 매수|신뢰도 동결|유료 행동/);
@@ -343,6 +389,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await click('influence');
   assert.match(app.innerHTML,/R1 종가 공개/);
   assert.match(app.innerHTML,/공개 시세/);
+  assert.match(app.innerHTML,/주가에 반영할 지난 글 없음/);
   await click('next');
   assert.match(app.innerHTML,/R2 \/ 12/);
   assert.equal(JSON.parse(saved.get('signal-market-practice-v1')).players[0].gauge,15);
@@ -359,4 +406,8 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(profile.innerHTML,/네잎블로그 \/ 블로그/);
   profile.click({target:{closest:()=>({dataset:{profile:'5'}})}});
   assert.match(profile.innerHTML,/디쓱갤 \/ 개미 갤러리/);
+  const event=JSON.parse(saved.get('signal-market-practice-v1')).history[0].accountEvents[0];
+  await click(null,{profile:String(event.account)});
+  assert.match(profile.innerHTML,/R1 · 계정 소식/);
+  assert.ok(profile.innerHTML.includes(event.title));
 });
