@@ -162,6 +162,9 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   background:var(--neutral-art) var(--idle-x) var(--idle-y)/400% 200% no-repeat;
 }
 .off-topic-tile > span { position:relative }
+.influence-tile { position:relative; align-items:start; overflow:hidden }
+.influence-tile[data-trend="1"] > span { color:#d6ffe9; background:#124331e8 }
+.influence-tile[data-trend="-1"] > span { color:#ffe3ec; background:#57213be8 }
 .meme-sticker {
   position:absolute; bottom:4px; right:5px; width:clamp(32px,10vw,64px); aspect-ratio:1;
   border-radius:8px; border:2px solid #f3e9fc; box-shadow:0 3px 12px #080b1b95;
@@ -201,18 +204,8 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .replay-summary li + li { border-top:1px solid var(--line) }
 .replay-summary button { min-height:34px; text-align:left; padding:3px 7px }
 .replay-summary li > span { color:var(--muted) }
-.account-news { margin:12px 0 }
-.account-news-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:8px }
-.account-news-post { --channel:#d5a7f4; min-width:0; padding:10px 12px; border:1px solid var(--line); border-inline-start:3px solid var(--channel); border-radius:8px; background:var(--panel) }
-.account-news-post.green { --channel:#97d69b }
-.account-news-post.ink { --channel:#a0e4f2 }
-.account-news-post.orange { --channel:#f0b193 }
-.account-news-post.fandom { --channel:#f5aad4 }
-.account-news-post.gallery { --channel:#bddbf8 }
-.account-news-post .profile-link .account { background:transparent; border:0; padding:0 0 5px }
-.account-news-post h3 { margin:2px 0 4px; font-size:15px }
-.account-news-post p { margin:0; color:var(--muted); font-size:13px }
-.account-news-post small { display:block; margin-top:7px; font-size:12px }
+.social-body .legacy-account-story { border-left:2px solid currentColor; padding-left:5px }
+.social-body .profile-reactions { margin:5px 0 8px; opacity:.85 }
 .market-swings { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 }
 .market-swings span { border:1px solid currentColor; border-radius:5px; background:var(--panel); padding:4px 8px; font-size:13px }
 .quiet { border:0; background:transparent; padding:4px 0; color:var(--muted); font-size:11px }
@@ -253,7 +246,7 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .profile-entry h3,.profile-entry p { margin:3px 0 0 }
 .profile-entry summary { color:var(--profile-text); font-size:12px; margin-top:4px }
 .profile-reactions { display:flex; flex-wrap:wrap; gap:2px 10px; margin:4px 0; color:var(--profile-muted); font-size:11px }
-.profile-reactions b { color:var(--profile-text); font-variant-numeric:tabular-nums }
+.profile-reactions b { color:var(--profile-text,currentColor); font-variant-numeric:tabular-nums }
 .profile-comments { list-style:none; padding:0; margin:7px 0 0; font-size:12px }
 .profile-comments li { border-top:1px solid color-mix(in srgb,var(--profile-muted) 45%,transparent); padding:5px 0 }
 .profile-comments li > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 6px }

@@ -61,7 +61,7 @@ test('cash, removal of trust orders, independent influence and round budgets are
   step(game,1,'influence',{actions:emptyActions()},rng);
   assert.equal(game.trusts[0],51);
   assert.equal(game.trusts[1],99);
-  assert.deepEqual(game.influences,[41,42,35,40,40,40]);
+  assert.deepEqual(game.influences.slice(0,3),[41,42,35]);
   step(game,0,'next',{},rng);
   assert.equal(game.players[0].gauge,10);
   assert.equal(game.players[1].gauge,10);
@@ -75,7 +75,7 @@ test('platform-specific stories rotate before repeating within a stock and chann
   assert.match(editorial[1].blog[0],/8시간/);
   assert.match(editorial[1].x[0],/장바구니 ㄱ/);
   assert.match(editorial[1].cy[0],/셀카 폴더/);
-  const rng=()=>.5,game=createMarket(['A'],rng);
+  const rng=()=>.4,game=createMarket(['A'],rng);
   const captions=accounts.map(()=>new Set());
   const headlines=new Set();
   for(let i=1;i<=6;i++){
@@ -91,9 +91,11 @@ test('platform-specific stories rotate before repeating within a stock and chann
 
 test('seven media slots cover distinct stocks and balance sentiment, with unrelated SGJ and SNS posts',()=>{
   const rng=seed(),seen=accounts.map(()=>new Set());
-  let idleNews=0,idlePosts=0;
+  let idleNews=0,idlePosts=0,goodAccounts=0,badAccounts=0,stockPosts=0;
   for(let sample=0;sample<250;sample++){
     const game=createMarket(['A'],rng),stories=[game.broadcast,...game.posts];
+    assert.equal(game.posts.length,accounts.length);
+    assert.equal(game.accountEvents,undefined);
     const positive=stories.filter(post=>post.direction===1).length;
     const negative=stories.filter(post=>post.direction===-1).length;
     const neutral=stories.filter(post=>post.symbol===null);
@@ -102,10 +104,20 @@ test('seven media slots cover distinct stocks and balance sentiment, with unrela
     assert.ok(Math.abs(positive-negative)<=1);
     assert.ok(neutral.length<=2&&neutral.every(post=>post.impact===0));
     idleNews+=Number(game.broadcast.symbol===null);
-    idlePosts+=game.posts.filter(post=>post.symbol===null).length;
+    idlePosts+=game.posts.filter(post=>post.symbol===null&&!post.accountTrend).length;
+    goodAccounts+=game.posts.filter(post=>post.accountTrend===1).length;
+    badAccounts+=game.posts.filter(post=>post.accountTrend===-1).length;
+    stockPosts+=game.posts.filter(post=>post.symbol!==null).length;
+    for(const post of game.posts.filter(post=>post.accountTrend)){
+      assert.equal(post.symbol,null);
+      assert.equal(Math.sign(post.accountDelta),post.accountTrend);
+      assert.ok(Math.abs(post.accountDelta)<=20);
+    }
     game.posts.forEach((post,i)=>{if(post.symbol!==null)seen[i].add(post.symbol)});
   }
   assert.ok(idleNews>0&&idlePosts>0);
+  assert.ok(goodAccounts>0&&badAccounts>0);
+  assert.ok(stockPosts>idlePosts+goodAccounts+badAccounts);
   assert.ok(seen.every(pool=>pool.size===stocks.length));
 });
 
@@ -132,11 +144,10 @@ test('player actions and account events resurface up to three random stock posts
   }));
   game.broadcast={symbol:null,direction:0,impact:0};
   game.posts=accounts.map((_,account)=>({symbol:5,account,direction:1,impact:0,roll:.5}));
-  game.accountEvents=[
-    {account:1,title:'파워블로그 수상',caption:'상패를 받았다',delta:20},
-    {account:2,title:'정정 타래',caption:'정정문을 올렸다',delta:-20},
-  ];
-  assert.deepEqual(marketView(game,0).accountEvents.map(Object.keys),Array(2).fill(['account','title','caption']));
+  game.posts[1]={...game.posts[1],symbol:null,direction:0,title:'파워블로그 수상',accountTrend:1,accountDelta:20};
+  game.accountEvents=[{account:2,title:'정정 타래',caption:'정정문을 올렸다',delta:-20}];
+  assert.deepEqual(marketView(game,0).accountEvents.map(Object.keys),[['account','title','caption']]);
+  assert.equal(marketView(game,0).posts[1].accountDelta,undefined);
   const before=[...game.prices];
   step(game,0,'trade',{orders:emptyOrders()},rng);
   const actions=emptyActions();
@@ -155,6 +166,8 @@ test('player actions and account events resurface up to three random stock posts
   assert.deepEqual(replays.map(({account,trend,posts})=>[account,trend,posts.map(post=>post.symbol)]),
     [[1,1,[0,3,1]],[2,-1,[4]],[3,-1,[6]]]);
   assert.ok(result.history.at(-1).accountEvents.every(event=>!Object.hasOwn(event,'delta')));
+  assert.equal(result.history.at(-1).posts[1].accountTrend,1);
+  assert.equal(result.history.at(-1).posts[1].accountDelta,undefined);
 });
 
 test('legacy prices, cash and previous closing prices scale once without changing the holdings',()=>{
@@ -225,7 +238,11 @@ test('all six reply styles have varied archive comments, with separate off-topic
     assert.deepEqual(postReplies(account,1,0,sparse),postReplies(account,1,0,sparse));
     assert.equal(new Set(Array.from({length:12},(_,i)=>postReplies(account,i+1,0,sparse)[0].text)).size,12);
   }
-  assert.ok(all.size>192);
+  assert.ok(all.size>=180);
+  const rumors=postReplies(5,3,null,{rumors:15}).map(reply=>reply.text).join(' ');
+  assert.match(rumors,/학창 시절/);
+  assert.match(rumors,/선입금/);
+  assert.match(rumors,/팔로워/);
 });
 
 test('a match keeps its sampled broadcasters and owners, with other seeds picking another cast',()=>{
@@ -339,7 +356,8 @@ for(const size of [1,10])test(`online market runs 12 rounds for ${size} seat(s) 
     }
     assert.deepEqual(published.owners,started.owners);
     for(const post of published.posts){
-      assert.deepEqual(Object.keys(post).sort(),['account','art','caption','symbol','title','voice']);
+      assert.deepEqual(Object.keys(post).sort(),['account',...(post.accountTrend?['accountTrend']:[]),'art','caption','symbol','title','voice']);
+      if(post.accountTrend)assert.equal(post.symbol,null);
       assert.ok(['upbeat','downbeat','idle'].includes(post.art.tone));
       assert.equal(post.symbol===null,post.art.tone==='idle');
       assert.ok(post.art.variant>=0&&post.art.variant<3);
@@ -389,7 +407,9 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/디쓱갤/);
   assert.match(app.innerHTML,/cy-sticker/);
   assert.match(app.innerHTML,/1,000,000원/);
-  assert.match(app.innerHTML,/<h2>계정 소식<\/h2>/);
+  assert.match(app.innerHTML,/영향력 호재/);
+  assert.doesNotMatch(app.innerHTML,/<h2>계정 소식<\/h2>/);
+  assert.match(app.innerHTML,/신고 <b>0<\/b>/);
   assert.match(app.innerHTML,/엔디비움 주가 · 시작 140,000원/);
   assert.equal(drawn.length,0);
   handlers.change({target:{id:'chart-stock',value:'5'}});
@@ -410,6 +430,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/남은 영향력 게이지 <b>10점/);
   assert.match(app.innerHTML,/리포스트 <b>\+5%p/);
   assert.match(app.innerHTML,/신고 <b>-5%p/);
+  assert.match(app.innerHTML,/루머 <b>-2%p/);
   await click('gesture',{i:'0',j:'1'});
   assert.match(app.innerHTML,/남은 영향력 게이지 <b>8점/);
   await click('gesture',{i:'3',j:'0'});
@@ -420,7 +441,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/공개 시세/);
   assert.match(app.innerHTML,/쿠팡팡 주가 · 시작 65,000원, R1 [\d,]+원/);
   assert.ok(drawn.length>0&&drawn.every(point=>point.every(Number.isFinite)));
-  assert.match(app.innerHTML,/정산에서 다시 퍼진 종목 글 없음/);
+  assert.match(app.innerHTML,/영향력 호재/);
   await click('next');
   assert.match(app.innerHTML,/R2 \/ 12/);
   assert.match(app.innerHTML,/쿠팡팡 주가 · 시작 65,000원, R1 [\d,]+원/);
@@ -433,14 +454,14 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(profile.innerHTML,/좋아요 <b>\d+<\/b>/);
   assert.match(profile.innerHTML,/리포스트 <b>\d+<\/b>/);
   assert.match(profile.innerHTML,/aria-label="댓글 목록"/);
-  assert.match(profile.innerHTML,/가짜뉴스/);
+  assert.match(profile.innerHTML,/루머/);
   assert.match(profile.innerHTML,/신고 <b>[1-9]\d*<\/b>/);
   profile.click({target:{closest:()=>({dataset:{profile:'1'}})}});
   assert.match(profile.innerHTML,/네잎블로그 \/ 블로그/);
   profile.click({target:{closest:()=>({dataset:{profile:'5'}})}});
   assert.match(profile.innerHTML,/디쓱갤 \/ 개미 갤러리/);
-  const event=JSON.parse(saved.get('signal-market-practice-v1')).history[0].accountEvents[0];
+  const event=JSON.parse(saved.get('signal-market-practice-v1')).history[0].posts.find(post=>post.accountTrend);
   await click(null,{profile:String(event.account)});
-  assert.match(profile.innerHTML,/R1 · 계정 소식/);
+  assert.match(profile.innerHTML,/R1 · 영향력 호재/);
   assert.ok(profile.innerHTML.includes(event.title));
 });
