@@ -115,12 +115,25 @@
     </dialog>`;
   }
 
-  function show(root, onBack) {
+  function show(root, onBack, opening) {
     const dialog = root.querySelector('.turn-dialog');
     if (!dialog) return;
     dialog.addEventListener('cancel', event => { event.preventDefault(); onBack(); });
     dialog.showModal();
     dialog.querySelector('#turn-title').focus({preventScroll: true});
+    if (!opening?.width || !opening.height || !dialog.animate ||
+        globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+
+    const popup = dialog.getBoundingClientRect();
+    if (!popup.width || !popup.height) return;
+    const x = opening.left - popup.left + (opening.width - popup.width) / 2;
+    const y = opening.top - popup.top + (opening.height - popup.height) / 2;
+    const scaleX = opening.width / popup.width;
+    const scaleY = opening.height / popup.height;
+    dialog.animate([
+      {transform: `translate(${x}px, ${y}px) scale(${scaleX}, ${scaleY})`, opacity: 0.85},
+      {transform: 'none', opacity: 1},
+    ], {duration: 280, easing: 'cubic-bezier(.22,.8,.28,1)'});
   }
 
   function enableBoardPeek(root) {

@@ -12,16 +12,27 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   });
   const app = {
     ...uiElement(),
+    openings: [],
     set innerHTML(markup) {
       this.markup = markup;
       const start = markup.indexOf('<dialog class="turn-dialog"');
       const end = markup.indexOf('</dialog>', start);
-      this.turnDialog = start < 0 ? null : {...uiElement(), showModal() {}, querySelector: () => uiElement()};
+      this.turnDialog = start < 0 ? null : {
+        ...uiElement(),
+        showModal() { this.open = true; },
+        querySelector: () => uiElement(),
+        getBoundingClientRect() {
+          assert.ok(this.open);
+          return {left: 200, top: 100, width: 400, height: 300};
+        },
+        animate: frames => this.openings.push(frames),
+      };
       this.controls = [...markup.matchAll(/<button ([^>]+)>/g)].map(({1: attrs, index}) => ({
         attrs, dataset: Object.fromEntries([...attrs.matchAll(/data-(\w+)="([^"]+)"/g)].map(([, key, value]) => [key, value])),
         inDialog: start >= 0 && index > start && index < end,
         disabled: /\bdisabled\b/.test(attrs),
         classList: {add() {}}, focus() {}, scrollIntoView() {}, querySelector() { return null; },
+        getBoundingClientRect: () => ({left: 30, top: 40, width: 100, height: 60}),
       }));
     },
     querySelector(selector) {
@@ -49,6 +60,8 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   });
   setGlobal('location', new URL('https://example.test/tutorial/'));
   setGlobal('fetch', () => assert.fail('Tutorial must not send room requests'));
+  let reducedMotion = false;
+  setGlobal('matchMedia', query => ({matches: reducedMotion && query === '(prefers-reduced-motion: reduce)'}));
 
   await import('../public/app.js');
   for (let i = 0; i < 30 && !dialog.open; i++) await setImmediate();
@@ -98,20 +111,22 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.match(app.markup, /data-board-peek aria-expanded="false"/);
   assert.match(app.markup, /내 격발 4번/);
 
-  let finishFlip;
-  t.mock.method(globalThis.Target180Cards, 'flip', () => new Promise(resolve => { finishFlip = resolve; }));
-  const choose = click('card', {t: 'bounty'});
-  assert.doesNotMatch(app.markup, /현상금 조작 · 효과 설정/);
-  finishFlip();
-  await choose;
+  assert.equal(app.openings.length, 1);
+  await click('card', {t: 'bounty'});
   assert.match(app.markup, /현상금 조작 · 효과 설정/);
-  t.mock.restoreAll();
-  t.mock.method(globalThis.Target180Cards, 'flip', async () => {});
+  assert.equal(app.openings.length, 2);
+  assert.deepEqual(app.openings[1].map(frame => frame.transform), [
+    'translate(-320px, -180px) scale(0.25, 0.2)', 'none',
+  ]);
 
   for (let i = 0; i < 3; i++) await click('alloc', {kind: 'mods', z: '3', d: '1'});
+  assert.equal(app.openings.length, 2);
   await click('card-effect-done');
   await click('card-category', {group: 'bet'});
+  reducedMotion = true;
   await click('card', {t: 'positive'});
+  assert.equal(app.openings.length, 2);
+  reducedMotion = false;
   for (let i = 0; i < 2; i++) await click('alloc', {kind: 'bets', z: '6', d: '1'});
   await click('card-effect-done');
   await click('card-category', {group: 'prep'});

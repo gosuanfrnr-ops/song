@@ -16,7 +16,6 @@
   border: 0;
   background: transparent;
   text-align: left;
-  perspective: 720px;
 }
 
 .op-card-grid button.op-card:disabled { opacity: .56; }
@@ -28,18 +27,15 @@
 .op-card-turn {
   display: grid;
   min-height: 100%;
-  transform-style: preserve-3d;
 }
 
-.op-card-front, .op-card-back {
-  grid-area: 1 / 1;
+.op-card-front {
   display: grid;
   min-height: 156px;
   padding: 10px;
   border: 2px solid var(--card-color);
   border-radius: 10px;
   background: var(--card-fill);
-  backface-visibility: hidden;
 }
 
 .op-card-front { grid-template-rows: auto auto auto 1fr; gap: 6px; }
@@ -62,7 +58,6 @@
 .op-card-art[data-type="bounty"], .op-card-art[data-type="vest"] { border-radius: 10px; }
 .op-card-front > strong { margin: 0; font-size: 15px; line-height: 1.25; }
 .op-card-desc { font-size: 12px; line-height: 1.35; font-weight: 400; }
-.op-card-back { place-items: center; transform: rotateY(180deg); color: var(--card-color); font-size: 34px; font-weight: 800; }
 .op-card:hover:not(:disabled) .op-card-front, .op-card[aria-pressed="true"] .op-card-front { box-shadow: inset 0 0 0 2px var(--card-color); }
 .op-card:focus-visible { outline: 2px solid var(--card-color, #fff); outline-offset: 2px; }
 .op-card-editor.panel, .op-card-editor.slot { border-color: var(--card-color); }

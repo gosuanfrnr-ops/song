@@ -3,7 +3,6 @@ import './card-ui.js';
 import './turn-ui.js';
 const operationCards = globalThis.Target180Cards;
 const turnUI = globalThis.Target180Turn;
-let cardFlipPending = false;
 let tutorial = null;
 let turnPanel = null, turnGroup = 'action', turnIndex = 0, turnPage = 0, grantZone = -1;
 const $=s=>document.querySelector(s), app=$('#app'), phaseLabel={lobby:'대기실',choice:'격발 위치 지정',cards:'작전 턴',result:'라운드 정산',end:'경기 종료'}, name=t=>CARDS[t]?.[0]||'미지정', team=i=>i===0?'RED':'BLUE', cl=i=>i===0?'r':'b';
@@ -90,31 +89,22 @@ function cardPoolMarkup(o,d) {
   });
 }
 
-async function pickOperationCard(button,index) {
-  if (cardFlipPending) return;
+function pickOperationCard(button,index) {
   if (index >= 0) {
     updateDraft((d,o) => {
       if (d.cards[index] && removableCard(d.cards[index],d,o)) d.cards.splice(index,1);
     });
     return;
   }
-  const own = ownView(), round = state.round, type = button.dataset.t, group = turnGroup;
-  cardFlipPending = true;
-  try {
-    const animation = await operationCards.flip(button);
-    animation?.cancel();
-    if (state.phase !== 'cards' || state.round !== round || ownView()?.i !== own?.i) return;
-    if (turnPanel !== 'group' || turnGroup !== group) return;
-    updateDraft((d,o) => {
-      if (d.cards.length >= 3 || !validBase(o,[...d.cards,{t:type}])) return;
-      turnIndex = d.cards.length;
-      d.cards.push(newCard(type));
-      if (type === 'reload') turnPanel = d.cards.length === 3 ? 'review' : 'group';
-      else turnPanel = 'effect';
-    });
-  } finally {
-    cardFlipPending = false;
-  }
+  if (state.phase !== 'cards' || turnPanel !== 'group') return;
+  const type = button.dataset.t;
+  updateDraft((d,o) => {
+    if (d.cards.length >= 3 || !validBase(o,[...d.cards,{t:type}])) return;
+    turnIndex = d.cards.length;
+    d.cards.push(newCard(type));
+    turnPanel = type === 'reload' ? (d.cards.length === 3 ? 'review' : 'group') : 'effect';
+    if (turnPanel !== 'group') return button.getBoundingClientRect();
+  });
 }
 
 function reviewOnline(d) {
@@ -161,19 +151,19 @@ function rowInfo(r){return `<table><tbody><tr><td>사격 적중 합계</td><td>$
 function resultUI(){let s=publicReport(),o=ownView();if(state.gm){let h=state.gm.settlement;s+=`<div class="panel"><div class="eyebrow">GM ONLY · 절대 공개 화면에 표시하지 마세요</div><h2>실물 칩 정산 지시</h2>${h.rows.map((r,i)=>`<div class="panel team${i}"><h3 class="${cl(i)}">${team(i)}</h3><div class="notice">사격 양수 ${r.shotPos}개 · 음수 ${r.shotNeg}개 지급${r.mode==='positive'?` / 양수칩 ${r.stake}개 회수 후 ${2*r.win}개 지급`:r.mode==='negative'?` / 음수칩 ${r.stake}개 회수 후 음수 ${r.stake-r.win}개 반환 및 양수 ${r.win}개 교환`:''}</div>${rowInfo(r)}${btn('chipDone',state.gm.chipDone[i]?'칩 정산 완료 ✓':'칩 정산 완료 확인',`data-i="${i}" ${state.gm.chipDone[i]?'disabled':''}`,'full')}</div>`).join('')}<details><summary>GM 작전 및 실제 현상금</summary>${fullHistory(h)}</details>${btn('next',state.round===state.total?'최종 결과 공개':'다음 라운드 시작',state.gm.chipDone.every(Boolean)?'':'disabled','primary full')}</div>`}else if(o){s+=`<div class="panel team${o.i}"><h2>우리 팀 비밀 정산</h2>${rowInfo(o.result.row)}${o.result.plans.map((c,j)=>`<p>${esc(cardLine(c))}${o.result.blocked.includes(j)?' · 저지됨':''}</p>`).join('')}${canEdit()&&(state.mode==='multi'||tutorial)?btn('next',state.ready[o.i]?'준비 완료 · 상대 대기':state.round===state.total?'최종 공개 준비':'다음 라운드 준비',state.ready[o.i]?'disabled':'','primary full'):''}</div>`}return s}
 function fullHistory(h){return `<p>시작 현상금: ${h.base.join(' / ')}<br>사격 직전 실제 현상금: ${h.actual.join(' / ')}<br>다음 현상금: ${h.next.join(' / ')}</p>${[0,1].map(i=>`<div class="panel team${i}"><h3 class="${cl(i)}">${team(i)} · ${h.shots[i][0]+1}번 × ${h.shots[i].length}발</h3>${h.plans[i].map((c,j)=>`<p>${esc(cardLine(c))}${h.blocks.some(b=>b[2]===i&&b[3]===j)?' · 저지됨':''}</p>`).join('')}<p>배분: ${esc(allocText(h.choices[i].grant))}</p>${rowInfo(h.rows[i])}</div>`).join('')}`}
 function endUI(){let f=state.final;return `<div class="panel center"><div class="eyebrow">MATCH COMPLETE</div><h1>${f.score[0]===f.score[1]?'무승부':team(f.score[0]>f.score[1]?0:1)+' 승리'}</h1><div class="grid">${f.score.map((n,i)=>`<div><h3 class="${cl(i)}">${team(i)}</h3><div class="big">${fmt(n)}</div><small>양수 ${f.teams[i].pos} / 음수 ${f.teams[i].neg}</small></div>`).join('')}</div></div><div class="panel"><h2>전체 복기</h2>${f.history.map(h=>`<details><summary>R${h.round} 작전 기록</summary>${fullHistory(h)}</details>`).join('')}${btn('export','경기 기록 JSON 저장')} ${link('/','새 경기')}</div>`}
-function render(){if(!state)return;const sp=path==='/board';const o=ownView();const grantOpen=state.phase==='cards'&&turnPanel==='grant'&&o&&canEdit()&&!o.submitted;app.className=sp?'spectator':'';let html=`<div class="panel"><div class="row between"><div><div class="eyebrow">${state.mode==='gm'?'GM MATCH':tutorial?'튜토리얼':'MULTIPLAYER'}</div><h2>R${state.round}/${state.total} · ${grantOpen?'현상금 배분':phaseLabel[state.phase]}</h2></div><div><small>ROOM</small><div class="code">${state.code}</div></div></div>${!sp&&state.me?`<small>${esc(state.me.name)} · ${state.me.role==='gm'?'GM':team(state.me.team)+(state.me.captain?' 전술대장':' 팀원')}</small>`:''}</div>`;if(!grantOpen&&!sp&&state.gm&&['choice','cards'].includes(state.phase)){html+=`<div class="panel"><h3>GM 비공개 입력</h3><p class="muted">GM이 직접 입력할 팀을 선택하세요. 참가자가 온라인으로 제출해도 같은 경기로 반영됩니다.</p><div class="grid">${[0,1].map(i=>btn('team',team(i)+' 입력',`data-i="${i}"`,editTeam===i?'selected':'')).join('')}</div></div>`}if(state.phase==='lobby')html+=sp?people():lobby();else if(state.phase==='choice')html+=boardPublic()+choiceUI(sp?null:o);else if(state.phase==='cards')html+=grantOpen?turnUI.grantDesk(state.board,getD(o).grant,grantZone,validAlloc,{shot:o.choice.z,chips:o.chips}):boardPublic()+cardsUI(sp?null:o);else if(state.phase==='result')html+=sp?publicReport():resultUI();else html+=endUI();if(!grantOpen&&state.history.length&&state.phase!=='end')html+=`<details class="panel"><summary>이전 라운드 공개 지급량</summary>${state.history.map(h=>`<p>R${h.round} · RED ${h.received[0]}개 / BLUE ${h.received[1]}개</p>`).join('')}</details>`;if(!grantOpen&&!sp&&o?.history?.length&&state.phase!=='end')html+=`<details class="panel"><summary>${team(o.i)} 비밀 정산 기록</summary>${o.history.map(h=>`<details><summary>R${h.round} · ${fmt(h.row.delta)}점</summary>${rowInfo(h.row)}${h.plans.map(c=>`<p>${esc(cardLine(c))}</p>`).join('')}</details>`).join('')}</details>`;if(!state.me&&!sp&&state.phase!=='end')html+='<div class="panel">참가 권한이 없습니다. 팀 초대 링크를 사용하세요.</div>';app.innerHTML=html;if(turnPanel&&!grantOpen&&state.phase==='cards')turnUI.show(app,turnBack);tutorial?.guide(app,state,selected,state.phase==='cards'?getD(o):null,turnPanel,turnGroup,grantZone)}
+function render(opening){if(!state)return;const sp=path==='/board';const o=ownView();const grantOpen=state.phase==='cards'&&turnPanel==='grant'&&o&&canEdit()&&!o.submitted;app.className=sp?'spectator':'';let html=`<div class="panel"><div class="row between"><div><div class="eyebrow">${state.mode==='gm'?'GM MATCH':tutorial?'튜토리얼':'MULTIPLAYER'}</div><h2>R${state.round}/${state.total} · ${grantOpen?'현상금 배분':phaseLabel[state.phase]}</h2></div><div><small>ROOM</small><div class="code">${state.code}</div></div></div>${!sp&&state.me?`<small>${esc(state.me.name)} · ${state.me.role==='gm'?'GM':team(state.me.team)+(state.me.captain?' 전술대장':' 팀원')}</small>`:''}</div>`;if(!grantOpen&&!sp&&state.gm&&['choice','cards'].includes(state.phase)){html+=`<div class="panel"><h3>GM 비공개 입력</h3><p class="muted">GM이 직접 입력할 팀을 선택하세요. 참가자가 온라인으로 제출해도 같은 경기로 반영됩니다.</p><div class="grid">${[0,1].map(i=>btn('team',team(i)+' 입력',`data-i="${i}"`,editTeam===i?'selected':'')).join('')}</div></div>`}if(state.phase==='lobby')html+=sp?people():lobby();else if(state.phase==='choice')html+=boardPublic()+choiceUI(sp?null:o);else if(state.phase==='cards')html+=grantOpen?turnUI.grantDesk(state.board,getD(o).grant,grantZone,validAlloc,{shot:o.choice.z,chips:o.chips}):boardPublic()+cardsUI(sp?null:o);else if(state.phase==='result')html+=sp?publicReport():resultUI();else html+=endUI();if(!grantOpen&&state.history.length&&state.phase!=='end')html+=`<details class="panel"><summary>이전 라운드 공개 지급량</summary>${state.history.map(h=>`<p>R${h.round} · RED ${h.received[0]}개 / BLUE ${h.received[1]}개</p>`).join('')}</details>`;if(!grantOpen&&!sp&&o?.history?.length&&state.phase!=='end')html+=`<details class="panel"><summary>${team(o.i)} 비밀 정산 기록</summary>${o.history.map(h=>`<details><summary>R${h.round} · ${fmt(h.row.delta)}점</summary>${rowInfo(h.row)}${h.plans.map(c=>`<p>${esc(cardLine(c))}</p>`).join('')}</details>`).join('')}</details>`;if(!state.me&&!sp&&state.phase!=='end')html+='<div class="panel">참가 권한이 없습니다. 팀 초대 링크를 사용하세요.</div>';app.innerHTML=html;if(turnPanel&&!grantOpen&&state.phase==='cards')turnUI.show(app,turnBack,opening);tutorial?.guide(app,state,selected,state.phase==='cards'?getD(o):null,turnPanel,turnGroup,grantZone)}
 function useState(x){if(x.revision<rev)return;const k=x.round+':'+x.phase;if(k!==lastStage){selected=-1;turnPanel=null;grantZone=-1;lastStage=k}state=x;rev=x.revision;render()}
 async function refresh(force=false){if(busy&&!force)return;try{let x=await api(endpoint('state'),undefined,path!=='/board');if(force||x.revision!==rev)useState(x)}catch(e){if(!state)app.innerHTML=`<div class="panel error">${esc(e.message)}<p><a href="/">홈으로</a></p></div>`;else note('연결 확인 중: '+e.message,true)}}
 function connect(){clearTimeout(retryTimer);if(ws&&ws.readyState<2)return;const u=new URL(endpoint('ws'),location.href);u.protocol=location.protocol==='https:'?'wss:':'ws:';ws=new WebSocket(u);ws.onmessage=e=>{try{let x=JSON.parse(e.data);if(x.revision!==rev)refresh()}catch{}};ws.onclose=()=>{retryTimer=setTimeout(connect,3000)};ws.onerror=()=>ws.close()}
 async function action(action,extra={}){if(busy)return;busy=true;try{if(tutorial){useState(tutorial.practice.apply(action,extra));return true}const p={action,round:state.round,phase:state.phase,team:ownView()?.i,...extra};useState(await api(endpoint('action'),p));return true}catch(e){note(e.message,true);if(!tutorial)await refresh(true);return false}finally{busy=false}}
-function updateDraft(f){let o=ownView();if(!o||!canEdit()||o.submitted)return;let d=getD(o);f(d,o);saveD(o,d);render()}
+function updateDraft(f){let o=ownView();if(!o||!canEdit()||o.submitted)return;let d=getD(o);const opening=f(d,o);saveD(o,d);render(opening)}
 turnUI.enableBoardPeek(app);
 app.addEventListener('change',e=>{let j=Number(e.target.dataset.j),f=e.target.dataset.field;if(!f)return;updateDraft(d=>{let c=d.cards[j];if(!c||c.locked)return;c[f]=['r','z','to'].includes(f)?integer(e.target.value):e.target.value});document.getElementById(e.target.id)?.focus({preventScroll:true})});
 app.addEventListener('click',async e=>{let b=e.target.closest('[data-act]');if(!b||b.disabled)return;let a=b.dataset.act,j=+b.dataset.j,z=+b.dataset.z,i=+b.dataset.i;try{
- if(a==='copy'){await navigator.clipboard.writeText(b.dataset.url);note('링크 복사 완료');return}if(a==='export'){let x=document.createElement('a');x.href=URL.createObjectURL(new Blob([JSON.stringify(state.final,null,2)],{type:'application/json'}));x.download='TARGET180_'+code+'.json';x.click();setTimeout(()=>URL.revokeObjectURL(x.href),1000);return}if(a==='team'){editTeam=i;selected=-1;turnPanel=null;render();return}if(a==='zone'){selected=z;render();return}if(a==='shot'){if(tutorial||confirm((selected+1)+'번 구역에 격발을 확정할까요?'))await action('shot',{z:selected});return}if(a==='start'){await action('start');return}if(a==='next'){await action('next');return}if(a==='chipDone'){await action('chipDone',{team:i});return}if(a==='card'||a==='remove'){await pickOperationCard(b,j);return}
- if(a==='card-category'){turnGroup=b.dataset.group;turnPage=0;turnPanel='group';render();return}
+ if(a==='copy'){await navigator.clipboard.writeText(b.dataset.url);note('링크 복사 완료');return}if(a==='export'){let x=document.createElement('a');x.href=URL.createObjectURL(new Blob([JSON.stringify(state.final,null,2)],{type:'application/json'}));x.download='TARGET180_'+code+'.json';x.click();setTimeout(()=>URL.revokeObjectURL(x.href),1000);return}if(a==='team'){editTeam=i;selected=-1;turnPanel=null;render();return}if(a==='zone'){selected=z;render();return}if(a==='shot'){if(tutorial||confirm((selected+1)+'번 구역에 격발을 확정할까요?'))await action('shot',{z:selected});return}if(a==='start'){await action('start');return}if(a==='next'){await action('next');return}if(a==='chipDone'){await action('chipDone',{team:i});return}if(a==='card'||a==='remove'){pickOperationCard(b,j);return}
+ if(a==='card-category'){const opening=turnPanel?undefined:b.getBoundingClientRect();turnGroup=b.dataset.group;turnPage=0;turnPanel='group';render(opening);return}
  if(a==='card-page'){turnPage=Number(b.dataset.page);render();return}
- if(a==='card-edit'){turnIndex=j;turnGroup=operationCards.groupFor(getD(ownView()).cards[j].t);turnPage=0;turnPanel='effect';render();return}
+ if(a==='card-edit'){turnIndex=j;turnGroup=operationCards.groupFor(getD(ownView()).cards[j].t);turnPage=0;turnPanel='effect';render(b.getBoundingClientRect());return}
  if(a==='card-back'){turnBack();return}
  if(a==='card-effect-done'){turnPanel=getD(ownView()).cards.length===3?'review':'group';render();return}
  if(a==='card-review'){turnPanel='review';render();return}

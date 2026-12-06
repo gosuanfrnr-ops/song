@@ -28,19 +28,8 @@
         <span class="op-card-art" data-type="${type}" aria-hidden="true">${symbol}</span>
         <strong>${title}</strong><span class="op-card-desc">${description}</span>
       </span>
-      <span class="op-card-back" aria-hidden="true">180°</span>
     </span>`;
   }
 
-  async function flip(button) {
-    const card = button.querySelector('.op-card-turn');
-    if (!card?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const animation = card.animate([{transform: 'rotateY(0deg)'}, {transform: 'rotateY(180deg)'}], {
-      duration: 340, easing: 'ease-in-out', fill: 'forwards',
-    });
-    try { await animation.finished; } catch {}
-    return animation;
-  }
-
-  globalThis.Target180Cards = {groups, groupFor, face, flip};
+  globalThis.Target180Cards = {groups, groupFor, face};
 })();

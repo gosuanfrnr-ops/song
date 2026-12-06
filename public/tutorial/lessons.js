@@ -25,7 +25,7 @@ export const guideSteps = {
   },
   bounty: {
     title: '작전 턴 · 첫 번째 카드', selector: 'button[data-act="card"][data-t="bounty"][data-j="-1"]',
-    body: '<p>보유 카드에서 매 라운드 <b>정확히 3장</b>을 고릅니다. 초록색은 작전, 파란색은 대비, 금색은 도박입니다.</p><p>이번 사격을 유리하게 만들기 위해 <b>현상금 조작</b> 카드를 한 장 눌러보세요. 뒤집힌 다음 효과 설정이 열립니다.</p>',
+    body: '<p>보유 카드에서 매 라운드 <b>정확히 3장</b>을 고릅니다. 초록색은 작전, 파란색은 대비, 금색은 도박입니다.</p><p>이번 사격을 유리하게 만들기 위해 <b>현상금 조작</b> 카드를 한 장 눌러보세요. 카드를 누르면 효과 설정 팝업이 열립니다.</p>',
   },
   raise: {
     title: '현상금 조작 설정', selector: 'button[data-kind="mods"][data-z="3"][data-d="1"]',
