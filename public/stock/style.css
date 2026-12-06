@@ -169,6 +169,7 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   transform:rotate(-4deg);
 }
 .forum-photo .meme-sticker { background-image:var(--forum-art) }
+.meme-sticker.cy-sticker { width:clamp(40px,9vw,62px); background-image:url('./cytown-reactions.jpg'); border-color:#ffbceb }
 .account-avatar {
   display:inline-block; flex:none; width:21px; height:21px; border-radius:50%;
   background:var(--feed-art) var(--sprite-position,0 0)/200% 200% no-repeat #612e60;
@@ -188,9 +189,18 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   display:inline-block; margin-bottom:4px; padding:0 4px; border:1px solid currentColor;
   border-radius:3px; color:var(--channel); font-size:10px;
 }
-.gesture-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px }
+.gesture-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px }
 .gesture-grid button { min-height:44px; padding:4px; line-height:1.25; font-size:11px }
-.gesture-grid b { display:inline-block; color:var(--cyan) }
+.gesture-grid b { display:block; font-variant-numeric:tabular-nums }
+.gesture-grid .support-gesture { background:#173936; border-color:#427a71; color:#baf2e3 }
+.gesture-grid .oppose-gesture { background:#3b2535; border-color:#81546d; color:#ffc5d7 }
+.orange .gesture-grid button { border-radius:11px 11px 11px 3px }
+.gallery .gesture-grid button { border-radius:3px }
+.replay-summary ul { list-style:none; margin:0; padding:0 }
+.replay-summary li { display:flex; flex-wrap:wrap; gap:4px 9px; align-items:center; padding:5px 0; font-size:13px }
+.replay-summary li + li { border-top:1px solid var(--line) }
+.replay-summary button { min-height:34px; text-align:left; padding:3px 7px }
+.replay-summary li > span { color:var(--muted) }
 .account-news { margin:12px 0 }
 .account-news-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:8px }
 .account-news-post { --channel:#d5a7f4; min-width:0; padding:10px 12px; border:1px solid var(--line); border-inline-start:3px solid var(--channel); border-radius:8px; background:var(--panel) }
@@ -238,6 +248,7 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .profile-entry.profile-account-event { grid-template-columns:minmax(0,1fr) }
 .profile-entry .social-thumb { width:100%; min-height:80px; aspect-ratio:1; align-self:start }
 .profile-entry .meme-sticker { width:25px; bottom:3px; right:3px; border-width:1px }
+.profile-entry .meme-sticker.cy-sticker { width:38px }
 .profile-entry .profile-copy { padding:7px 10px }
 .profile-entry h3,.profile-entry p { margin:3px 0 0 }
 .profile-entry summary { color:var(--profile-text); font-size:12px; margin-top:4px }
