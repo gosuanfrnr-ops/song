@@ -25,11 +25,15 @@ export function joinRoom(r,p){
  const k=token();r.members[k]={id:token(),name:personName(p.name),role:'team',team:i,captain:ms.length===0};return k;
 }
 export function auth(r,key){return typeof key==='string'&&Object.hasOwn(r.members,key)?r.members[key]:null}
-function publicHistory(s){return s.history.map(h=>({round:h.round,received:h.rows.map(x=>x.publicReceived)}))}
+function publicHistory(s,individual){
+ return s.history.map(h=>({round:h.round,received:h.rows.map(x=>x.publicReceived),
+  ...(individual?{board:h.startDisplay.slice()}:{}),
+ }));
+}
 export function own(r,i){const s=r.game,h=s.history.at(-1);const a=remaining(s,i);return {i,chips:cp(s.teams[i]),score:net(s.teams[i]),ammo:bulletCount(s,i),stock:a,mandatory:r.phase==='cards'?mandatory(a,[],s.round,s.total):TYPES.map(()=>0),combos:r.phase==='cards'?feasible(a,[],s.round,s.total).map(cs=>cs.map(c=>c.t)):[],choice:cp(s.choices[i]),submitted:!!s.plans[i],locked:cp(s.spy[i]),draft:cp(r.draft[i]),plans:cp(s.plans[i]),history:s.history.map(h=>({round:h.round,row:cp(h.rows[i]),choice:cp(h.choices[i]),plans:cp(h.plans[i]),blocked:h.blocks.filter(b=>b[2]===i).map(b=>b[3])})),result:r.phase==='result'&&h?{row:cp(h.rows[i]),choice:cp(h.choices[i]),plans:cp(h.plans[i]),blocked:h.blocks.filter(b=>b[2]===i).map(b=>b[3])}:null}}
 export function view(r,key){
  const m=auth(r,key),s=r.game,done=r.phase==='end',gm=m?.role==='gm';
- const out={code:r.code,mode:r.mode,size:r.size,total:s.total,round:s.round,phase:r.phase,revision:r.revision,board:['choice','cards'].includes(r.phase)?display(s):null,history:publicHistory(s),members:Object.values(r.members).map(x=>({id:x.id,name:x.name,role:x.role,team:x.team,captain:x.captain})),me:m?{...m,host:m.id===r.host}:null,ready:r.ready,choiceReady:s.choices.map(Boolean),planReady:s.plans.map(Boolean)};
+ const out={code:r.code,mode:r.mode,size:r.size,total:s.total,round:s.round,phase:r.phase,revision:r.revision,board:['choice','cards'].includes(r.phase)?display(s):null,history:publicHistory(s,r.mode==='ffa'),members:Object.values(r.members).map(x=>({id:x.id,name:x.name,role:x.role,team:x.team,captain:x.captain})),me:m?{...m,host:m.id===r.host}:null,ready:r.ready,choiceReady:s.choices.map(Boolean),planReady:s.plans.map(Boolean)};
  // Do not include board at result; the next board is only released when the round advances.
  if(m){if(m.id===r.host)out.invite=r.invite.slice();else if(m.role==='team'&&r.mode!=='ffa')out.teamInvite=r.invite[m.team];if(gm){out.gm={actual:cp(s.board),teams:[own(r,0),own(r,1)],settlement:r.phase==='result'?cp(s.history.at(-1)):null,chipDone:r.chipDone.slice()};}else out.own=own(r,m.team);}
  if(done){out.final={teams:cp(s.teams),history:cp(s.history),score:s.teams.map(net)};}

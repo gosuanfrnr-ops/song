@@ -44,7 +44,9 @@ for (const count of [2, 3, 4]) {
       if (round < 5) game.click('grant-submit');
       assert.equal(game.run('s.phase'), 'result');
       assert.equal(game.run('s.history.at(-1).rows.length'), count);
-      assert.equal((game.app.innerHTML.match(/class="round-report-team"/g) ?? []).length, count * 2);
+      assert.equal((game.app.innerHTML.match(/class="round-report-team"/g) ?? []).length, count);
+      assert.match(game.app.innerHTML, /data-act="round-history"/);
+      assert.equal(game.run('roundRecords().at(-1).own.cards.length'), 3);
       assert.doesNotMatch(game.app.innerHTML, /전체 작전 복기|작전 오류/);
       if (round === 1) {
         const resumed = solo(count, game.saved());

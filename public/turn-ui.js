@@ -3,6 +3,8 @@
   const pageSize = 4;
   const signed = n => n > 0 ? `+${n}` : String(n);
   const bountyText = value => value === null ? '?' : signed(value);
+  const escape = value => String(value).replace(/[&<>"']/g, char =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 
   function publicReport(round, received, names = ['RED', 'BLUE']) {
     const multiplayer = names.length > 2;
@@ -37,6 +39,55 @@
     </figure>`;
   }
 
+  function historyButton(available) {
+    return available ? '<button type="button" data-act="round-history" aria-haspopup="dialog">이전 라운드 기록</button>' : '';
+  }
+
+  function historyEntry({board: values, received, names, own}) {
+    return `${values ? `<h3>라운드 시작 현상금</h3>${board(values, own?.shot)}` : ''}
+      <h3>공개 획득 칩</h3>
+      <dl class="turn-history-counts">${received.map((n,i) => `<div><dt>${escape(names[i])}</dt><dd>${n}개</dd></div>`).join('')}</dl>
+      ${own ? `<h3>내 순점수와 카드</h3>
+        <p>순점수 ${signed(own.chips.pos - own.chips.neg)} · 양수 ${own.chips.pos}개 · 음수 ${own.chips.neg}개</p>
+        <p>내 격발 ${own.shot + 1}번</p>
+        <ol class="turn-summary">${own.cards.map(card => `<li>${escape(card)}</li>`).join('')}</ol>` : ''}`;
+  }
+
+  function roundHistory(root, getRecords) {
+    let dialog;
+    function open() {
+      const records = getRecords();
+      if (!records.length || dialog?.open) return;
+      if (!dialog) {
+        dialog = root.ownerDocument.createElement('dialog');
+        dialog.className = 'turn-history-dialog';
+        dialog.setAttribute('aria-labelledby', 'turn-history-title');
+        root.after(dialog);
+      }
+      dialog.innerHTML = `<header>
+        <h2 id="turn-history-title">이전 라운드 기록</h2>
+        <form method="dialog"><button type="submit">닫기</button></form>
+      </header>
+      <label for="turn-history-round">조회할 라운드</label>
+      <select id="turn-history-round" autofocus>${records.map((record,index) =>
+        `<option value="${index}"${index === records.length - 1 ? ' selected' : ''}>${record.round}라운드</option>`).join('')}</select>
+      <div class="turn-history-entry">${historyEntry(records.at(-1))}</div>`;
+      const select = dialog.querySelector('select');
+      const entry = dialog.querySelector('.turn-history-entry');
+      select.addEventListener('change', () => { entry.innerHTML = historyEntry(records[select.value]); });
+      dialog.scrollTop = 0;
+      dialog.showModal();
+    }
+    function raise() {
+      if (!dialog?.open || !root.querySelector('.turn-dialog[open]')) return;
+      const scrollTop = dialog.scrollTop;
+      dialog.close();
+      dialog.showModal();
+      dialog.scrollTop = scrollTop;
+    }
+    return {open, raise};
+  }
+
   function boardPeek({values, shot, chips}) {
     return `<div class="turn-peek">
       <button type="button" class="turn-peek-button" data-board-peek aria-expanded="false" aria-controls="turn-peek-board">누르고 보드 보기</button>
@@ -50,7 +101,7 @@
     </div>`;
   }
 
-  function grantDesk(values, grant, selected, validAlloc, player) {
+  function grantDesk(values, grant, selected, validAlloc, player, showHistory = false) {
     const used = grant.reduce((sum, value) => sum + Math.abs(value), 0);
     const adjust = delta => {
       if (selected < 0) return false;
@@ -64,7 +115,7 @@
       <header class="grant-header">
         <div><h2 id="grant-title" tabindex="-1">현상금 배분</h2>
           <p>절댓값 합계 0~3점 · 다음 라운드부터 적용</p></div>
-        ${boardPeek({values, ...player})}
+        <div class="turn-tools">${historyButton(showHistory)}${boardPeek({values, ...player})}</div>
       </header>
       <div class="grant-desk" role="group" aria-label="현상금을 배분할 구역">
         <div class="grant-arc" aria-hidden="true"></div>
@@ -108,9 +159,9 @@
         <small>${page + 1} / ${pages}</small><button type="button" data-act="card-page" data-page="${page + 1}" ${page + 1 === pages ? 'disabled' : ''}>다음</button></div>` : ''}`;
   }
 
-  function dialog(title, body, actions, group = '', peek) {
+  function dialog(title, body, actions, group = '', peek, showHistory = false) {
     return `<dialog class="turn-dialog" aria-labelledby="turn-title"${group ? ` data-group="${group}"` : ''}>
-      <header><h3 id="turn-title" tabindex="-1">${title}</h3>${peek ? boardPeek(peek) : ''}</header>
+      <header><h3 id="turn-title" tabindex="-1">${title}</h3><div class="turn-tools">${historyButton(showHistory)}${peek ? boardPeek(peek) : ''}</div></header>
       <div class="turn-dialog-body">${body}</div>
       <footer>${actions}</footer>
     </dialog>`;
@@ -193,5 +244,5 @@
     globalThis.addEventListener?.('blur', hide);
   }
 
-  globalThis.Target180Turn = {board, grantDesk, publicReport, categories, cardPage, dialog, show, enableBoardPeek};
+  globalThis.Target180Turn = {board, grantDesk, publicReport, categories, cardPage, dialog, show, enableBoardPeek, historyButton, roundHistory};
 })();

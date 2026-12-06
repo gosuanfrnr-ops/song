@@ -19,7 +19,7 @@ main{max-width:760px}.privatewrap{max-width:740px}.inventory{grid-template-colum
 .team2{border-color:var(--green)} .team3{border-color:var(--gold)}
 .solo-standings .team0 b{color:var(--red)} .solo-standings .team1 b{color:var(--blue)}
 .solo-standings .team2 b{color:var(--green)} .solo-standings .team3 b{color:var(--gold)}
-</style><link rel="stylesheet" href="../card-ui.css"><link rel="stylesheet" href="../turn-ui.css"></head><body><main id="app"></main><script src="../card-ui.js"></script><script src="../turn-ui.js"></script><script>'use strict';
+</style><link rel="stylesheet" href="../card-ui.css"><link rel="stylesheet" href="../turn-ui.css?v=round-history"></head><body><main id="app"></main><script src="../card-ui.js"></script><script src="../turn-ui.js?v=round-history"></script><script>'use strict';
 const operationCards = globalThis.Target180Cards;
 const turnUI = globalThis.Target180Turn;
 let turnPanel=null, turnGroup='action', turnPage=0, turnIndex=0, grantZone=-1;
@@ -158,6 +158,7 @@ function lockBots(s){
 
 const MODE='SOLO', KEY='target180_v18_3_'+MODE, app=document.getElementById('app');
 turnUI.enableBoardPeek(app);
+const roundHistory = turnUI.roundHistory(app, roundRecords);
 let s=null,priv=null,err='',review=0,storageOK=true;
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
@@ -178,7 +179,7 @@ const alloc=a=>a.map((x,z)=>x?`${z+1}번 ${fmt(x)}`:'').filter(Boolean).join(' �
 function boardSvg(values,pick=-1){return turnUI.board(values,pick)}
 function board(v,title,p=-1){return `<div class="panel"><div class="eyebrow">TARGET / BOUNTY</div><h2>${title}</h2>${boardSvg(v,p)}<div class="zones">${v.map((x,z)=>`<div class="zone ${x===null?'mask':x<0?'neg':''} ${p===z?'pick':''}"><small>${z+1}번</small><b>${x===null?'?':x}</b></div>`).join('')}</div></div>`}
 function rules(){return `<details><summary>상시 규칙 · 카드 도감 (10종 15장)</summary><div class="panel"><p>2~4인 개인전 · 정규 5라운드 · 팀당 15장, 매 라운드 3장. 정규 기본 시작: 팀당 양수 5칩, 음수 5칩(순점수 0점). 초기 현상금 1~4, 합 20. 격발 위치 먼저 비밀 확정. 작전 턴에서 카드와 베팅, 다음 라운드 배분을 확정한다. 현상금 배분은 카드와 별개의 무료 행동. 작전 턴에 팀당 절댓값 합계 0~3점을 양·음수 혼합 지정(예: 2번 +2, 7번 -1). 이번 사격에는 미적용, 정산 후 실제 현상금에 모든 참가자의 배분을 합산해 다음 라운드부터 영구 적용. 저지 불가, 최종 라운드 배분 금지.</p><p class="note">2 염탐·베팅 지정 → 3 저지 → 4 조작 → 5 자리교체 → 6 반전 → 7 방탄 → 8 사격·크랙 → 9 베팅 → 10 배분·시크릿·장전 이월. 조작은 카드당 절댓값 1~3점(두 장 최대 6), 배분은 다음 라운드 적용. 크랙은 팀별 이번 사격의 적중값 합계에 한 번 적용(베팅 제외). ±10 초과분은 반대 칩으로 전환. +13은 양수10/음수3. 장전 +8×2발은 양수10/음수6, 순 +4점. 공개 사격 지급량 16개. 베팅은 보유량 이내 0~5칩, 라운드당 양·음 합쳐 1장. 장전도 라운드당 1장. 순점수=양수−음수, 동점 무승부.</p><p class="note">저지는 카드 종류+번호 일치 시 카드 전체를 무효화. 조작·베팅은 0이 아닌 배정 구역, 교환은 두 구역 중 하나, 장전은 그 팀의 이번 사격 구역, 저지는 그 카드가 지정한 번호 기준. 저지끼리 먼저 동시 판정. 중복 일치 시 제출 순서 첫 장. 염탐 면역, 무효 카드도 소모. 공개 정산은 이번 사격의 양수·음수칩 개수 합계와 데드풀 양수 2배 지급분만 합산한다. 데드풀 음수 반환·교환은 기존 칩 이동이므로 공개 지급량에 포함하지 않는다. 기존 양수칩 지출은 차감하지 않는다. 라운드 종료 공개 정보는 참가자별 이번 지급 칩 총개수뿐이다. 자기 팀 상세는 비밀 화면에서 확인. 현상금은 다음 라운드 시작 때만 새로 공개하며, 시크릿 구역은 모든 참가자에게 ?로 표시한다. 경기 종료 후 전체 복기. 3~4인전에서는 염탐한 카드를 상대 중 한 명이라도 냈으면 사용으로 표시합니다. 저지는 내 자리 다음 색상부터 순서대로 확인해 첫 일치 카드 한 장을 막습니다(RED → BLUE → GREEN → GOLD → RED). 데드풀은 상대 중 한 명이라도 격발한 구역에 적중하며, 같은 구역은 한 번만 지급합니다. 염탐은 R2부터 최종 라운드까지 가능하며, 염탐은 지난 라운드와 작전카드 종류를 골라 사용 여부를 조회한다. 데드풀 양수와 데드풀 음수는 각각 저지할 수 있다. 연습전은 미사용 카드 허용.</p>${TYPES.map(t=>`<div class="slot"><span class="seq">${SEQ[t]}</span> <b>${name(t)} ×${CARDS[t][1]}</b><p>${CARDS[t][2]}</p></div>`).join('')}</div></details>`}
-function header(){return `<header class="row"><div><div class="eyebrow">${MODE} / V18.3 · 합산 크랙 · UI 2</div><h1>TARGET <span class="gold">180°</span></h1><small>${s?'YOU VS '+(s.teams.length-1)+' BOT'+(s.teams.length>2?'S':''):'SOLO'} · ${s?s.total:5} ROUND · ${s&&s.total!==5?'PRACTICE':'MATCH'}</small></div>${s?`<span class="phase">ROUND ${s.round} / ${s.total}</span>`:''}</header>`}
+function header(){return `<header class="row"><div><div class="eyebrow">${MODE} / V18.3 · 합산 크랙 · UI 2</div><h1>TARGET <span class="gold">180°</span></h1><small>${s?'YOU VS '+(s.teams.length-1)+' BOT'+(s.teams.length>2?'S':''):'SOLO'} · ${s?s.total:5} ROUND · ${s&&s.total!==5?'PRACTICE':'MATCH'}</small></div>${s?`<div class="row"><span class="phase">ROUND ${s.round} / ${s.total}</span>${turnUI.historyButton(s.history.length)}</div>`:''}</header>`}
 function summary(){return `<div class="solo-standings">${s.teams.map((t,i)=>`<div class="panel team${i} center"><b>${label(i)}</b><div class="score">${net(t)}</div><span class="chip green">+칩 ${t.pos}</span><span class="chip red">−칩 ${t.neg}</span></div>`).join('')}</div>`}
 function start(){return `<div class="panel"><h2>솔로 작전 개시</h2><p class="note">당신은 RED로 플레이합니다. 봇은 라운드 시작에 각자 사격과 작전을 비밀 확정합니다.</p><label class="field" for="player-count">참가 인원</label><select id="player-count">${opts([2,3,4].map(n=>[n,n+'인 개인전 · 나 + 봇 '+(n-1)+'명']),2)}</select><label class="field">봇 난이도</label><select id="difficulty"><option value="easy">초급 · 가벼운 연습</option><option value="normal" selected>표준 · 전술 판단</option><option value="hard">상급 · 다수 시나리오 탐색</option></select><label class="field">경기 길이</label><select id="total">${opts([1,2,3,4,5].map(n=>[n,n===5?'5라운드 정규 경기':n+'라운드 연습']),5)}</select><p class="note">정규 기본 지급: 팀당 양수 5개 · 음수 5개 · 순점수 0점. 아래 수량은 사용자 지정 경기용입니다.</p><div class="grid"><div><label class="field">시작 양수칩</label><input id="start" type="number" min="0" max="50" step="1" value="5"></div><div><label class="field">시작 음수칩</label><input id="startNeg" type="number" min="0" max="50" step="1" value="5"></div></div>${primary('start','작전 개시')}</div>`}
 function order(){return s.teams.map((_,i)=>(s.first+s.round-1+i)%s.teams.length)}
@@ -212,28 +213,29 @@ function fields(c,j){let e=effect(c),a=remaining(s,priv.i),d=priv.d,i=priv.i,dis
 if(isBet(e)){let b=c.bets||Z(),cap=betCap(s,i,e);out+=`<div class="note">베팅 ${sum(b)}/${cap}칩 · 0칩부터 자유 선택 · 상대 사격 구역 예상</div><div class="betgrid">${b.map((n,z)=>`<div class="betcell ${n?'marked':''}"><small>${z+1}번</small><span class="basevalue">현상금 ${display(s)[z]===null?'?':fmt(display(s)[z])}</span><strong>${n}</strong>${btn('bet','+',sum(b)>=cap,`data-j="${j}" data-z="${z}" data-n="1"`)}${btn('bet','−',!n,`data-j="${j}" data-z="${z}" data-n="-1"`)}</div>`).join('')}</div>${btn('clearBet','베팅 초기화',!sum(b),`class="quickreset" data-j="${j}"`)}`}return out}
 function soloTurnPopup(d,stock,m,issue){
   const back=btn('card-back','뒤로');
+  const showHistory=s.history.length>0;
   const grant=s.choices[priv.i].grant;
   const peek={values:display(s),shot:s.choices[priv.i].z,chips:s.teams[priv.i]};
   if(turnPanel==='group'){
     return turnUI.dialog(operationCards.groups[turnGroup].label+' · '+d.length+'/3장',
-      turnUI.categories(operationCards.groups,turnGroup)+turnUI.cardPage(cardPool(stock,d,m),turnPage),back,turnGroup,peek);
+      turnUI.categories(operationCards.groups,turnGroup)+turnUI.cardPage(cardPool(stock,d,m),turnPage),back,turnGroup,peek,showHistory);
   }
   if(turnPanel==='effect'&&d[turnIndex]){
     const card=d[turnIndex];
     const body=card.t==='reload'?'<p>다음 라운드에 같은 구역으로 2발을 격발합니다.</p>':fields(card,turnIndex);
     return turnUI.dialog(name(card.t)+' · 효과 설정',body,
-      back+btn('card-effect-done','설정 완료',!!cardIssue(card),'class="primary"'),operationCards.groupFor(card.t),peek);
+      back+btn('card-effect-done','설정 완료',!!cardIssue(card),'class="primary"'),operationCards.groupFor(card.t),peek,showHistory);
   }
   if(turnPanel==='review'&&d.length===3){
     const summary=`<ol class="turn-summary">${d.map(card=>`<li>${esc(cardIssue(card)?name(card.t)+' · '+cardIssue(card):cardText(card))}</li>`).join('')}</ol>
       <p>다음 라운드 현상금 배분 ${alloc(grant)}</p>${issue?`<p class="note">${esc(issue)}</p>`:''}`;
-    return turnUI.dialog('작전 카드 확인',summary,back+btn('submitCards',s.round<s.total?'다음 · 현상금 배분':'제출',!!issue,'class="primary"'),'',peek);
+    return turnUI.dialog('작전 카드 확인',summary,back+btn('submitCards',s.round<s.total?'다음 · 현상금 배분':'제출',!!issue,'class="primary"'),'',peek,showHistory);
   }
   return '';
 }
 function cardsUI(){
   const {i,d}=priv,stock=remaining(s,i),required=mandatory(stock,[],s.round,s.total);
-  if(turnPanel==='grant')return turnUI.grantDesk(display(s),s.choices[i].grant,grantZone,validAlloc,{shot:s.choices[i].z,chips:s.teams[i]});
+  if(turnPanel==='grant')return turnUI.grantDesk(display(s),s.choices[i].grant,grantZone,validAlloc,{shot:s.choices[i].z,chips:s.teams[i]},s.history.length>0);
   let issue='';
   try{issue=validate(s,i,d)}catch(error){issue=error.message}
   return `<div class="privatewrap"><div class="panel team${i}">
@@ -256,6 +258,13 @@ function turnBack(){
 }
 function rowText(r){return `<div class="row"><span>사격 ${fmt(r.shotNet)} · 베팅 ${fmt(r.betDelta)}</span><b class="${r.delta<0?'red':'green'}">순 ${fmt(r.delta)}</b></div><p>적중값 합계 ${fmt(r.hit)} (${r.hits.length}발) · 합산 크랙 적용</p><p>사격 지급: 양수 ${r.shotPos}개 · 음수 ${r.shotNeg}개</p>${r.mode==='negative'?`<p>데드풀 음수: ${r.stake}개 제출 → 양수 ${r.win}개 교환 · 음수 ${r.stake-r.win}개 반환 (공개 지급량 +0개)</p>`:r.mode==='positive'?`<p>데드풀 양수: ${r.stake}개 제출 → ${2*r.win}개 지급</p>`:''}<p>최종 보유: 양수 ${r.end.pos}개 · 음수 ${r.end.neg}개</p><small>공개 지급량 ${r.publicReceived}개</small><small>크랙 양→음 ${r.posCrack} · 음→양 ${r.negCrack}</small>`}
 function resultUI(h,full=false){if(!full)return turnUI.publicReport(h.round,h.rows.map(row=>row.publicReceived),colors.slice(0,h.rows.length));return `<div class="panel"><div class="eyebrow">ROUND ${h.round} / SETTLEMENT</div><h2>${full?'전체 작전 복기':'공개 정산'}</h2>${board(full?h.actual:h.display,full?'실제 현상금':'정산 현상금 · 시크릿 유지')}${h.rows.map((r,i)=>`<div class="panel team${i}"><b>${label(i)} · ${h.shots[i][0]+1}번 ×${h.shots[i].length}발</b>${rowText(r)}${full?`<p>실제 적중값 ${r.hits.join(', ')} · 베팅 ${r.mode} ${r.stake}칩 / 적중 ${r.win}칩</p><p>현상금 배분 ${alloc(h.choices[i].grant)}</p>${h.plans[i].map((c,j)=>`<div class="slot">${esc(cardText(c))}${h.blocks.some(b=>b[2]===i&&b[3]===j)?' · 저지 무효':''}</div>`).join('')}`:''}</div>`).join('')}${full?`<p class="note">방탄: ${h.shielded.map(z=>z+1).join(', ')||'없음'} · 자리교체 충돌 ${h.swapConflict?'있음':'없음'}</p>${board(h.startDisplay,'당시 시작 표시')}${board(h.next,'다음 현상금')}`:''}</div>`}
+function roundRecords(){
+  return s.history.map(h=>({round:h.round,board:h.startDisplay,
+    received:h.rows.map(row=>row.publicReceived),names:colors.slice(0,h.rows.length),
+    own:{chips:h.rows[0].end,shot:h.choices[0].z,
+      cards:h.plans[0].map((card,index)=>cardText(card)+(h.blocks.some(b=>b[2]===0&&b[3]===index)?' · 저지됨':''))},
+  }));
+}
 function historyUI(){return s.history.length?`<details><summary>${s.phase==='end'?'전체 경기 복기':'이전 라운드 공개 정산'}</summary><div class="row">${s.history.map((h,j)=>btn('review','R'+h.round,false,`data-j="${j}" class="${review===j?'sel':''}"`)).join('')}</div>${resultUI(s.history[Math.min(review,s.history.length-1)],s.phase==='end')}</details>`:''}
 function privateResult(i){let h=s.history.at(-1),r=h.rows[i];return `<div class="privatewrap"><div class="panel team${i}"><h2>${label(i)} 비밀 정산</h2>${ownScore(i)}${rowText(r)}<p>우리 사격 ${h.shots[i][0]+1}번 · ${h.shots[i].length}발</p>${h.plans[i].map((c,j)=>`<div class="slot">${esc(cardText(c))}${h.blocks.some(b=>b[2]===i&&b[3]===j)?' · 저지 무효':''}</div>`).join('')}${primary('closePrivate','비밀 화면 닫기')}</div></div>`}
 function winnerText(teams){
@@ -264,11 +273,12 @@ function winnerText(teams){
   if(leaders.length>1)return '공동 1위 · '+leaders.map(i=>colors[i]).join(' / ');
   return leaders[0]===0?'YOU WIN':label(leaders[0])+' WIN';
 }
-function render(opening){let body;if(!s)body=start();else if(s.phase==='choice'){if(!priv)priv={i:0,d:{z:s.soloPick??-1,grant:Z()}};body=choiceUI()}else if(s.phase==='cards'){if(!priv){priv={i:0,d:cp(s.pending[0]||[])};force();if(priv.d.length===3)turnPanel='review'}body=cardsUI()}else if(s.phase==='result'){let h=s.history.at(-1),r=h.rows[0];body=resultUI(h)+`<div class="panel team0"><h2>내 정산 · 비밀 정보</h2>${ownScore(0)}${rowText(r)}<p>내 사격 ${h.shots[0][0]+1}번 ×${h.shots[0].length}발</p>${h.plans[0].map((c,j)=>`<div class="slot">${esc(cardText(c))}${h.blocks.some(b=>b[2]===0&&b[3]===j)?' · 저지 무효':''}</div>`).join('')}</div>`+primary('next',s.history.length===s.total?'최종 결과 및 전체 복기':'다음 라운드')}else body=summary()+`<div class="panel center"><div class="eyebrow">MATCH COMPLETE</div><h1>${winnerText(s.teams)}</h1></div>`;app.innerHTML=header()+body+(err?`<div class="error">${esc(err)}</div>`:'')+(s?historyUI():'')+rules()+`<details><summary>경기 관리</summary>${s?btn('reset','새 경기 / 초기화')+btn('export','전체 기록 JSON',s.phase!=='end'):''}<p class="note">봇은 공개 과녁·지급 보고·자기 작전·염탐 결과를 이용해 가상 상대 작전을 평가합니다. 실제 상대 비밀 정보는 염탐의 허용된 응답 외에는 읽지 않습니다. 난이도는 탐색량과 판단 노이즈 차이입니다. 완전 오프라인이며 개발자 도구를 통한 정보 열람은 차단하지 않습니다.</p></details><div class="footer">SOLO / OFFLINE · ${storageOK?'자동 저장':'자동 저장 불가'}</div>`;if(turnPanel&&turnPanel!=='grant'&&s?.phase==='cards')turnUI.show(app,()=>{turnBack();render()},opening)}
+function render(opening){let body;if(!s)body=start();else if(s.phase==='choice'){if(!priv)priv={i:0,d:{z:s.soloPick??-1,grant:Z()}};body=choiceUI()}else if(s.phase==='cards'){if(!priv){priv={i:0,d:cp(s.pending[0]||[])};force();if(priv.d.length===3)turnPanel='review'}body=cardsUI()}else if(s.phase==='result'){let h=s.history.at(-1),r=h.rows[0];body=resultUI(h)+`<div class="panel team0"><h2>내 정산 · 비밀 정보</h2>${ownScore(0)}${rowText(r)}<p>내 사격 ${h.shots[0][0]+1}번 ×${h.shots[0].length}발</p>${h.plans[0].map((c,j)=>`<div class="slot">${esc(cardText(c))}${h.blocks.some(b=>b[2]===0&&b[3]===j)?' · 저지 무효':''}</div>`).join('')}</div>`+primary('next',s.history.length===s.total?'최종 결과 및 전체 복기':'다음 라운드')}else body=summary()+`<div class="panel center"><div class="eyebrow">MATCH COMPLETE</div><h1>${winnerText(s.teams)}</h1></div>`;app.innerHTML=header()+body+(err?`<div class="error">${esc(err)}</div>`:'')+(s?.phase==='end'?historyUI():'')+rules()+`<details><summary>경기 관리</summary>${s?btn('reset','새 경기 / 초기화')+btn('export','전체 기록 JSON',s.phase!=='end'):''}<p class="note">봇은 공개 과녁·지급 보고·자기 작전·염탐 결과를 이용해 가상 상대 작전을 평가합니다. 실제 상대 비밀 정보는 염탐의 허용된 응답 외에는 읽지 않습니다. 난이도는 탐색량과 판단 노이즈 차이입니다. 완전 오프라인이며 개발자 도구를 통한 정보 열람은 차단하지 않습니다.</p></details><div class="footer">SOLO / OFFLINE · ${storageOK?'자동 저장':'자동 저장 불가'}</div>`;if(turnPanel&&turnPanel!=='grant'&&s?.phase==='cards')turnUI.show(app,()=>{turnBack();render()},opening)}
 function beginSolo(){turnPanel=null;priv=null;s.soloPick=-1;lockBots(s);s.phase='choice';priv={i:0,d:{z:-1,grant:Z()}}}
 function finishDraft(){s.pending[priv.i]=cp(priv.d);save()}
 app.addEventListener('change',ev=>{let el=ev.target,f=el.dataset.field;if(!priv||!f)return;let c=priv.d[+el.dataset.j];if(!c||c.locked)return;if(['z','to','r'].includes(f))c[f]=el.value===''?undefined:Number(el.value);else c[f]=el.value;force();render();document.getElementById(el.id)?.focus({preventScroll:true})});
 app.addEventListener('click',ev=>{let b=ev.target.closest('button[data-act]');if(!b||b.disabled)return;let act=b.dataset.act,j=+b.dataset.j,z=+b.dataset.z,n=+b.dataset.n;let focusSelector, opening;err='';try{
+  if(act==='round-history'){roundHistory.open();return}
   if(act==='card-category'){if(!turnPanel)opening=b.getBoundingClientRect();turnGroup=b.dataset.group;turnPage=0;turnPanel='group'}
   else if(act==='card-page'){turnPage=Number(b.dataset.page)}
   else if(act==='card-back'){turnBack()}

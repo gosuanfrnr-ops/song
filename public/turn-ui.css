@@ -203,7 +203,32 @@
   text-shadow: 0 1px 3px #000, 0 0 6px #0009;
 }
 .turn-dialog::backdrop { background: #070b0cbb; }
-body:has(.turn-dialog[open]) { overflow: hidden; }
+body:has(.turn-dialog[open], .turn-history-dialog[open]) { overflow: hidden; }
+.turn-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.turn-tools [data-act="round-history"] { min-height: 36px; padding: 5px 8px; font-size: 12px; }
+.turn-history-dialog {
+  box-sizing: border-box;
+  width: min(calc(100% - 20px), 640px);
+  max-height: 88dvh;
+  padding: 0 12px 12px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  color: var(--ink, var(--text));
+  background: var(--panel);
+}
+.turn-history-dialog::backdrop { background: #070b0c9c; }
+.turn-history-dialog > header {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center;
+  justify-content: space-between; gap: 8px; padding: 8px 0;
+  background: var(--panel);
+}
+.turn-history-dialog > header h2 { margin: 0; font-size: 18px; }
+.turn-history-dialog select { width: 100%; }
+.turn-history-entry { margin-top: 14px; }
+.turn-history-entry .turn-board { background: #101a20; }
+.turn-history-counts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.turn-history-counts > div { flex: 1; min-width: 58px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; text-align: center; }
+.turn-history-counts dd { margin: 2px 0 0; font-weight: 700; }
 .turn-dialog > header, .turn-dialog > footer { padding: 9px 12px; background: #141c21ed; }
 .turn-dialog > header { border-bottom: 1px solid var(--line); }
 .turn-dialog > header h3 { margin: 0; outline: none; }

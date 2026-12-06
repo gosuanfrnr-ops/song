@@ -36,7 +36,18 @@ function workerFetch() {
 
 function client(path, fetch, storage = new Map()) {
   const handlers = {}, form = {}, status = {};
-  const app = {addEventListener(type, handler) { handlers[type] = handler; }, querySelector: () => null};
+  const picker = {addEventListener(type, handler) { this[type] = handler; }};
+  const historyEntry = {};
+  const history = {
+    setAttribute() {}, close() { this.open = false; }, showModal() { this.open = true; },
+    querySelector: selector => selector === 'select' ? picker : historyEntry,
+  };
+  const app = {
+    addEventListener(type, handler) { handlers[type] = handler; },
+    querySelector: () => null,
+    after() {},
+    ownerDocument: {createElement: () => history},
+  };
   const location = new URL(path, origin);
   let redirect;
   location.assign = path => { redirect = path; };
@@ -52,11 +63,14 @@ function client(path, fetch, storage = new Map()) {
   });
   scripts.forEach(script => runInContext(script, context));
   return {
-    app, status, storage,
+    app, status, storage, history,
     submit: fields => form.onsubmit({target: fields, preventDefault() {}}),
-    click: (act, data) => handlers.click({target: {closest: () => ({dataset: {act, ...data}})}}),
+    click: (act, data) => handlers.click({target: {closest: () => ({
+      dataset: {act, ...data}, getBoundingClientRect: () => ({}),
+    })}}),
     refresh: () => runInContext('refresh(true)', context),
     redirect: () => redirect,
+    selectRound(index) { picker.value = String(index); picker.change(); return historyEntry.innerHTML; },
   };
 }
 
@@ -113,6 +127,14 @@ for (const size of [2, 3, 4]) {
     for (let round = 1; round <= 2; round++) {
       for (const [i, player] of players.entries()) {
         await player.refresh();
+        if (round === 2) {
+          assert.match(player.app.innerHTML, /data-act="round-history"/);
+          await player.click('round-history');
+          assert.match(player.history.innerHTML, /라운드 시작 현상금/);
+          assert.match(player.history.innerHTML, /내 순점수와 카드/);
+          assert.match(player.history.innerHTML, /시크릿/);
+          player.history.close();
+        }
         await player.click('zone', {z: String(i ? 1 : 0)});
         await player.click('shot');
         if (i === 0) assert.equal((await state(credentials.at(-1))).own.choice, null);
@@ -125,7 +147,16 @@ for (const size of [2, 3, 4]) {
         assert.equal(current.gm, undefined);
         const mods = engine.Z(); mods[4] = 1;
         const bets = engine.Z(); bets[1] = 1;
-        const cards = round === 1 ? [{t:'bounty',mods},{t:'vest',z:4},{t:'positive',bets}] : [{t:'swap',z:2,to:3},{t:'reverse',z:5},{t:'counter',target:'vest',z:4}];
+        const cards = round === 1 ? [{t:'bounty',mods},{t:'secret',z:8},{t:'positive',bets}] : [{t:'swap',z:2,to:3},{t:'reverse',z:5},{t:'counter',target:'vest',z:4}];
+        if (round === 2 && i === 0) {
+          await host.refresh();
+          await host.click('card-category', {group:'action'});
+          assert.match(host.app.innerHTML, /<dialog class="turn-dialog"[\s\S]*data-act="round-history"/);
+          await host.click('round-history');
+          assert.equal(host.history.open, true);
+          host.history.close();
+          await host.click('card-back');
+        }
         await action(key, {action:'plan', phase:'cards', round, cards, grant:engine.Z()});
       }
       const report = await state();
@@ -134,6 +165,8 @@ for (const size of [2, 3, 4]) {
       assert.equal(report.board, null);
       assert.equal(report.final, undefined);
       assert.equal(report.history.at(-1).received.length, size);
+      assert.deepEqual(Object.keys(report.history.at(-1)), ['round','received','board']);
+      if (round === 2) assert.equal(report.history.at(-1).board[8], null);
       if (round === 1) assert.equal((await state(credentials[0])).own.result.row.win, 1);
       for (const player of players) {
         await player.refresh();
@@ -144,6 +177,10 @@ for (const size of [2, 3, 4]) {
     }
     await host.refresh();
     assert.match(host.app.innerHTML, /전체 복기/);
+    await host.click('round-history');
+    assert.match(host.history.innerHTML, /2라운드<\/option>/);
+    assert.match(host.selectRound(0), /시크릿/);
+    assert.doesNotMatch(host.selectRound(0), /자리교체/);
     const end = await state();
     assert.equal(end.final.score.length, size);
     assert.equal(end.final.history.length, 2);
