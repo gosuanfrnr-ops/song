@@ -11,6 +11,8 @@
   --studio-art:url('./studio.jpg');
   --anchor-art:url('./anchor.jpg');
   --feed-art:url('./feed-cast.jpg');
+  --reaction-art:url('./reactions.jpg');
+  --profile-photo:url('./insta-profile.jpg');
 }
 * { box-sizing:border-box }
 body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 "Malgun Gothic",system-ui,sans-serif }
@@ -34,7 +36,8 @@ small { color:var(--muted) }
   display:flex; justify-content:space-between; align-items:center; gap:10px;
   padding:12px max(14px,calc((100% - 1080px)/2)); border-bottom:1px solid var(--line); background:#121c2a;
 }
-.market-header a { text-decoration:none; font-size:13px }
+.market-header a { text-decoration:none; font-size:13px; white-space:nowrap }
+.market-header > strong { text-align:right; font-size:clamp(12px,3.5vw,15px) }
 .market-header a span { font-size:20px; vertical-align:middle }
 main { width:min(100%,1112px); padding:16px; margin:auto }
 .market-entry { max-width:760px; margin:5vh auto 18px }
@@ -44,7 +47,10 @@ main { width:min(100%,1112px); padding:16px; margin:auto }
     radial-gradient(ellipse at 75% 20%,#225a75,#18243b 80%);
   border:1px solid #456785; border-radius:16px;
 }
-.entry-intro { min-height:210px; display:flex; flex-direction:column; justify-content:end; padding:24px }
+.entry-intro {
+  min-height:240px; display:flex; flex-direction:column; justify-content:end; padding:24px;
+  background:linear-gradient(0deg,#0b1627f5,#122a421f 88%),url('./ant-cover.jpg') center 44%/cover,#18243b;
+}
 .entry-intro p { margin:2px 0 0 }
 .entry-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:10px }
 .entry-modes a { padding:16px; border:1px solid var(--line); border-radius:12px; text-decoration:none; background:var(--panel) }
@@ -87,6 +93,15 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .broadcast-caption > div { display:flex; gap:8px; align-items:center; font-size:11px; color:#c7eef4 }
 .broadcast-caption small { color:#172630; background:#ffe09a; padding:2px 6px; border-radius:3px; font-weight:800 }
 .broadcast-caption h2 { font-size:clamp(18px,3.6vw,32px); margin:2px 0 0 }
+.influence-brief {
+  margin:10px 0; padding:10px; border:1px solid #79c4b9; border-radius:10px;
+  color:#e6fff9; background:#153943;
+}
+.influence-brief h2 { font-size:16px }
+.influence-brief dl { margin:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px }
+.influence-brief dl > div { padding:4px 1px; text-align:center; border:1px solid #6baba769; border-radius:5px }
+.influence-brief dt { font-size:clamp(9px,2.7vw,13px) }
+.influence-brief dd { margin:0; font-variant-numeric:tabular-nums; font-weight:750 }
 .social-section { margin:16px 0 }
 .section-title { margin-bottom:8px }
 .section-title h2 { margin:0 }
@@ -119,13 +134,34 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 }
 .social-thumb b { font-size:29px }
 .social-thumb span { font-size:12px; background:#101624b8; border:1px solid #ffffff42; border-radius:4px; padding:3px 5px }
+.post-photo {
+  position:relative; justify-content:flex-start; align-items:start; overflow:hidden; background:var(--thumb1);
+}
+.post-photo::before {
+  content:""; position:absolute; inset:50% 0 auto; aspect-ratio:1; transform:translateY(-50%);
+  background:var(--post-art) var(--art-x) var(--art-y)/600% 400% no-repeat;
+}
+.post-photo > span { position:relative }
+.meme-sticker {
+  position:absolute; bottom:4px; right:5px; width:clamp(32px,10vw,64px); aspect-ratio:1;
+  border-radius:8px; border:2px solid #f3e9fc; box-shadow:0 3px 12px #080b1b95;
+  background:var(--reaction-art) var(--meme-x) var(--meme-y)/200% 200% no-repeat #221d34;
+  transform:rotate(-4deg);
+}
+.account-avatar {
+  display:inline-block; flex:none; width:21px; height:21px; border-radius:50%;
+  background:var(--feed-art) var(--sprite-position,0 0)/200% 200% no-repeat #612e60;
+  border:1px solid #e8d5fa88;
+}
+.pink .account-avatar { background:var(--profile-photo) center/cover no-repeat #612e60 }
+.feed-profile.green { --sprite-position:100% 0 }
+.feed-profile.ink { --sprite-position:0 100% }
+.feed-profile.orange { --sprite-position:100% 100% }
 .social-body { padding:9px }
-.account { display:flex; flex-wrap:wrap; gap:2px 6px; margin:0 0 6px; font-size:11px; color:var(--channel) }
+.account { display:flex; align-items:center; flex-wrap:wrap; gap:2px 6px; margin:0 0 6px; font-size:11px; color:var(--channel) }
 .account span,.social-body p { color:var(--muted) }
 .social-body p { font-size:12px }
 .feed-metrics { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-bottom:6px }
-.social-reach { border:1px solid currentColor; border-radius:4px; padding:1px 5px; font-size:11px }
-.social-reach b { font-variant-numeric:tabular-nums }
 .gesture-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px }
 .gesture-grid button { min-height:44px; padding:4px; line-height:1.25; font-size:11px }
 .gesture-grid b { display:inline-block; color:var(--cyan) }
@@ -154,12 +190,13 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .profile-hero { display:flex; align-items:center; gap:10px; margin-bottom:10px }
 .profile-hero h2,.profile-hero p { margin:0 }
 .profile-hero p,.profile-copy small { color:var(--profile-muted) }
-.profile-symbol { display:grid; place-items:center; width:58px; height:58px; border-radius:50%; background:var(--profile-strip); font-size:27px }
+.profile-symbol { width:58px; height:58px; border-radius:50% }
 .profile-tabs { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px }
 .profile-tabs button[aria-current=page] { background:var(--profile-strip); font-weight:800 }
 .profile-archive { display:grid; gap:6px }
 .profile-entry { display:grid; grid-template-columns:120px minmax(0,1fr); background:var(--profile-strip); border-color:transparent }
 .profile-entry .social-thumb { height:100%; width:100%; min-height:80px; aspect-ratio:auto }
+.profile-entry .meme-sticker { width:25px; bottom:3px; right:3px; border-width:1px }
 .profile-entry .profile-copy { padding:7px 10px }
 .profile-entry h3,.profile-entry p { margin:3px 0 0 }
 .profile-entry summary { color:var(--profile-text); font-size:12px; margin-top:4px }

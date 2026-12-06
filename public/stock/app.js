@@ -1,7 +1,7 @@
 import {
   stocks, accounts, gestures, perks, totalRounds, startCash, influencePerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=market-influence';
+} from './engine.js?v=ant-war';
 
 const app=document.querySelector('#market');
 const profile=document.querySelector('#feed-profile');
@@ -34,11 +34,11 @@ function countOptions(){
 function primer(){
   return `<div class="rule-note"><details><summary>게임 규칙</summary>
     <p>뉴스를 보고 매수·매도를 확정한 뒤, 행동 턴에 SNS 계정의 영향력을 조절하세요. 라운드 끝에 종목별 등락률이 발표됩니다.</p>
-    <p>SGJ 보도의 신뢰도는 100%이고, 영향력은 경기마다 5~10%로 정해집니다. 영향력은 소식에 시장이 반응할 확률입니다. 여러 반응을 따로 판정한 뒤 합산합니다.</p>
+    <p>SGJ 보도의 신뢰도는 100%이고, 영향력은 경기마다 5~10%로 정해집니다. 영향력은 소식에 시장이 반응할 확률입니다. 3라운드 수치는 4라운드에, 6라운드 수치는 6라운드 정산 직후에, 9라운드 수치는 10라운드에 공개됩니다.</p>
     <p>SNS 운영자와 시작 영향력은 경기마다 무작위로 정합니다. 신뢰도는 비공개이며, 낮으면 게시물의 효과가 약해지거나 방향이 뒤집힐 수 있습니다. 신뢰도 101%는 크랙으로 1%가 됩니다.</p>
     <p>라운드마다 영향력 게이지 +${influencePerRound}점. 남긴 점수는 이월됩니다. 같은 계정에 같은 방향으로 행동하면 최대 3%p가 보태집니다.</p>
     <p>거래 턴에 신뢰도 매수 ${perks.boost.price}원(+${perks.boost.points}%p) 또는 동결 ${perks.freeze.price}원을 쓸 수 있습니다. 동결된 계정의 신뢰도는 해당 라운드에 고정됩니다.</p>
-    <p>시작 현금 ${money(startCash)}원. 10라운드 종료 시 현금과 주식 평가액의 합을 비교합니다.</p>
+    <p>시작 현금 ${money(startCash)}원. ${totalRounds}라운드 종료 시 현금과 주식 평가액의 합을 비교합니다.</p>
   </details></div>`;
 }
 
@@ -46,7 +46,7 @@ function entry(){
   const mode=url.searchParams.get('mode');
   if(!mode&&!code){
     return `<section class="market-entry">
-      <div class="entry-intro"><h1>시그널 마켓</h1><p>뉴스를 읽고, 주문을 내고, 시장의 반응을 확인하세요.</p></div>
+      <div class="entry-intro"><h1>엉망진창 거래소-개미전쟁</h1><p>뉴스를 읽고, 주문을 내고, 시장의 반응을 확인하세요.</p></div>
       <div class="entry-modes">
         <a href="?mode=practice"><b>봇전 연습</b><span>혼자 또는 봇과 1~10인</span></a>
         <a href="?mode=online"><b>온라인</b><span>초대 링크로 1~10인</span></a>
@@ -77,7 +77,7 @@ function lobby(){
 function broadcast(){
   return `<section class="market-broadcast" aria-labelledby="sgj-title">
     <div class="broadcast-top"><strong id="sgj-title">SGJ <i>LIVE</i></strong>
-      <div class="broadcast-metrics"><span>신뢰도 100%</span><span>영향력 ${view.broadcast.influence}%</span></div>
+      <div class="broadcast-metrics"><span>신뢰도 100%</span></div>
     </div>
     <div class="broadcast-caption"><div><small>속보</small><span>SGJ 앵커 · R${view.round}</span></div><h2>${esc(view.broadcast.title)}</h2></div>
   </section>`;
@@ -85,12 +85,35 @@ function broadcast(){
 
 const profileTabs=['사진첩','블로그','타래','미니홈피'];
 const owner=index=>view.owners?.[index]||accounts[index].handle;
+const sectorArt=['ndv','amr','sse','sme','nlp','kpp','tlm'];
+
+function postThumbnail(post){
+  const stock=stocks[post.symbol],a=post.account,art=post.art;
+  if(!art)return `<span class="social-thumb avatar-cover" aria-hidden="true"><span>${stock.symbol}</span></span>`;
+  const column=art.variant+(art.tone==='downbeat'?3:0);
+  const themed=`--post-art:url('./art/${sectorArt[post.symbol]}.jpg');--art-x:${column*20}%;--art-y:${a*100/3}%`;
+  const reaction=a===2||a===3;
+  const memeSide=(art.tone==='downbeat')!==(a===3)?100:0;
+  return `<span class="social-thumb post-photo" aria-hidden="true" style="${themed}">
+    <span>${stock.symbol}</span>${reaction?`<i class="meme-sticker" style="--meme-x:${memeSide}%;--meme-y:${a===3?100:0}%"></i>`:''}
+  </span>`;
+}
+
+function influenceBrief(){
+  const reveal=view.influenceReveal;
+  if(!reveal)return '';
+  return `<aside class="influence-brief" aria-label="영향력 특별 공개">
+    <div class="section-title"><h2>영향력 특별 공개</h2><span>R${reveal.round} 정산 기준</span></div>
+    <dl><div><dt>SGJ</dt><dd>${reveal.sgj}%</dd></div>${accounts.map((a,i)=>
+      `<div><dt>${a.platform}</dt><dd>${reveal.social[i]}%</dd></div>`).join('')}</dl>
+  </aside>`;
+}
 
 function profileEntry(post, round, expanded=false){
   const chest=accounts[post.account], stock=stocks[post.symbol];
   const title=post.voice||post.title;
   return `<article class="profile-entry ${chest.color}">
-    <div class="social-thumb" aria-hidden="true"><b>${chest.icon}</b><span>${stock.symbol}</span></div>
+    ${postThumbnail(post)}
     <div class="profile-copy"><small>R${round} · ${stock.name}</small><h3>${esc(title)}</h3>
     ${expanded?`<p>${esc(post.caption)}</p>`:`<details><summary>글 펼치기</summary><p>${esc(post.caption)}</p></details>`}
     </div></article>`;
@@ -107,7 +130,7 @@ function showProfile(index){
   profile.innerHTML=`<div class="profile-header">
     <strong>${info.platform} / ${profileTabs[index]}</strong><form method="dialog"><button>시장으로 돌아가기</button></form>
   </div><div class="profile-hero">
-    <div class="profile-symbol" aria-hidden="true">${info.icon}</div><div>
+    <div class="profile-symbol account-avatar" aria-hidden="true"></div><div>
       <h2 id="feed-profile-title">${esc(owner(index))}</h2><p>${entries.length}개 게시물 · R${entries.at(-1)?.round||view.round}~R${view.round}</p>
     </div></div>
     <nav class="profile-tabs" aria-label="계정 둘러보기">${accounts.map((a,i)=>`<button type="button" data-profile="${i}" aria-current="${i===index?'page':'false'}">${a.platform}</button>`).join('')}</nav>
@@ -124,12 +147,11 @@ function social(){
       const info=accounts[post.account];
       return `<article class="social-card ${info.color}">
         <button type="button" data-profile="${i}" class="profile-link" aria-haspopup="dialog" aria-label="${info.platform} ${esc(owner(i))} 지난 글 보기">
-          <span class="social-thumb" aria-hidden="true"><b>${info.icon}</b><span>${stocks[post.symbol].symbol}</span></span>
-          <span class="account"><b>${info.platform}</b><span>${esc(owner(i))} ↗</span></span>
+          ${postThumbnail(post)}
+          <span class="account"><i class="account-avatar" aria-hidden="true"></i><b>${info.platform}</b><span>${esc(owner(i))} ↗</span></span>
         </button>
         <div class="social-body"><h3>${esc(post.voice||post.title)}</h3><p class="post-caption">${esc(post.caption)}</p>
-        <div class="feed-metrics"><span class="social-reach">영향력 <b>${view.influences[i]}%</b></span>
-          ${view.frozen[i]?'<span class="frozen">신뢰도 동결</span>':''}</div>
+        ${view.frozen[i]?'<div class="feed-metrics"><span class="frozen">신뢰도 동결</span></div>':''}
         ${editable?`<div class="gesture-grid">${gestures.map((g,j)=>button('gesture',
           `${g.label} <b>${signed(g.points)}%p</b>${actions[i][j]?` <small>×${actions[i][j]}</small>`:''}`,
           `data-i="${i}" data-j="${j}" ${left<Math.abs(g.points)?'disabled':''}`)).join('')}</div>
@@ -221,9 +243,9 @@ function render(){
   const status='<p id="market-status" role="status" aria-live="polite">'+esc(error)+'</p>';
   if(!view){app.innerHTML=entry()+status;return}
   if(view.phase==='lobby'){app.innerHTML=lobby()+status;return}
-  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${totalRounds}</b><span>${steps[view.phase]}</span></div>
+  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span></div>
     <div><span>현금 <b>${money(view.own.cash)}원</b></span><span>총 자산 <b>${money(view.own.worth)}원</b></span></div>
-  </div>${results()}${broadcast()}${social()}${watchBoard()}${marketTable()}${history()}${primer()}${status}`;
+  </div>${results()}${broadcast()}${influenceBrief()}${social()}${watchBoard()}${marketTable()}${history()}${primer()}${status}`;
 }
 
 function useView(next){

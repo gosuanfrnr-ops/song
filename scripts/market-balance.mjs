@@ -1,8 +1,8 @@
 import {
-  accounts, stocks, createMarket, marketAction, marketView, playBots, emptyOrders, emptyActions, tradeQuote,
+  accounts, stocks, createMarket, marketAction, marketView, playBots, emptyOrders, emptyActions, tradeQuote, totalRounds,
 } from '../public/stock/engine.js';
 
-const rounds = 10;
+const rounds = totalRounds;
 const samples = Number(process.argv[2] || 300);
 const variants = ['none','boost','freeze'];
 const mean = values => values.reduce((sum,value) => sum+value,0)/values.length;

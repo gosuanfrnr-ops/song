@@ -35,7 +35,7 @@ export const perks = {
   boost:{label:'신뢰도 매수', price:14, points:14, description:'+14%p'},
   freeze:{label:'신뢰도 동결', price:18, description:'이번 라운드 신뢰도 매수·자연 변동 차단'},
 };
-export const totalRounds = 10;
+export const totalRounds = 12;
 export const startCash = 1000;
 export const influencePerRound = 10;
 const pick = (list, rng) => list[Math.floor(rng()*list.length)];
@@ -101,8 +101,14 @@ function startRound(game, rng) {
     // One independent pick per account, so several accounts may cover the same stock.
     const item = story(pick(symbols,rng),rng,false);
     const voice = voices[i];
-    return {...item,account:i,roll:rng(),voice:pick(item.direction>0?voice.good:voice.bad,rng),
+    const artVariant=Math.floor(rng()*3);
+    const post={...item,account:i,roll:rng(),artVariant,voice:pick(item.direction>0?voice.good:voice.bad,rng),
       caption:pick(voice.caption,rng).replace('%s',stocks[item.symbol].name+' '+item.topic)+' '+owners[i].signature};
+    if(i===0&&item.symbol===0&&item.direction>0&&artVariant===0){
+      post.voice='오늘 데일리룩에 그래픽카드 💅';
+      post.caption='요즘 이거 없으면 못 산대요. 신상백 대신 엔디비움 그래픽카드 들고 나왔어요. '+owners[i].signature;
+    }
+    return post;
   });
   game.frozen = accounts.map(() => false);
   game.players.forEach(player => {
@@ -117,7 +123,7 @@ function startRound(game, rng) {
 export function createMarket(names, rng = Math.random) {
   require(Array.isArray(names)&&integer(names.length,1,10),'참가 인원은 1~10명입니다.');
   const game = {
-    round:1, phase:'trade', prices:stocks.map(stock=>stock.price), history:[],
+    round:1,total:totalRounds,phase:'trade',prices:stocks.map(stock=>stock.price),history:[],
     trusts:accounts.map(()=>15+Math.floor(rng()*72)),
     broadcastInfluence:5+Math.floor(rng()*6),
     influences:accounts.map(()=>12+Math.floor(rng()*17)),
@@ -167,7 +173,18 @@ export function marketReaction(influence, strength, rng=Math.random){
   return reactionWeights.reduce((sum,weight)=>sum+(rng()*100<influence?strength*weight:0),0);
 }
 
-const openPost=({symbol,title,account,voice,caption})=>({symbol,title,account,voice,caption});
+const openPost=({symbol,title,account,voice,caption,direction,artVariant})=>({
+  symbol,title,account,voice,caption,
+  ...(Number.isInteger(artVariant)?{art:{tone:direction>0?'upbeat':'downbeat',variant:artVariant}}:{}),
+});
+const snapshotRounds = [3,6,9];
+
+function revealInfluence(game){
+  const previous = game.round===4?3:game.round===10?9:game.round===6&&game.phase==='result'?6:null;
+  if(previous===null)return null;
+  const report=game.history.find(item=>item.round===previous);
+  return report?.influenceSnapshot?{round:previous,...clone(report.influenceSnapshot)}:null;
+}
 
 function socialDelta(votes){
   const net=votes.reduce((sum,n)=>sum+n,0);
@@ -203,8 +220,10 @@ function settle(game, rng) {
   game.prices=before.map((price,i)=>bounded(Math.round(price*(1+moves[i]/100)),
     Math.max(8,Math.ceil(price*72/100)),Math.floor(price*128/100)));
   const changes=game.prices.map((price,i)=>Number(((price/before[i]-1)*100).toFixed(1)));
-  game.history.push({round:game.round,before:[...before],prices:[...game.prices],changes,posts:game.posts.map(openPost)});
-  game.phase=game.round===totalRounds?'end':'result';
+  game.history.push({round:game.round,before:[...before],prices:[...game.prices],changes,posts:game.posts.map(openPost),
+    ...(snapshotRounds.includes(game.round)?{influenceSnapshot:{sgj:settings.broadcastInfluence,social:[...game.influences]}}:{}),
+  });
+  game.phase=game.round===(game.total??totalRounds)?'end':'result';
 }
 
 export function marketAction(game, index, input, rng = Math.random) {
@@ -225,7 +244,7 @@ export function marketAction(game, index, input, rng = Math.random) {
     require(game.phase==='action'&&!player.action,'아직 행동할 수 없거나 배분이 확정됐습니다.');
     const actions=input.actions;
     require(Array.isArray(actions)&&actions.length===accounts.length&&actions.every(row=>
-      Array.isArray(row)&&row.length===gestures.length&&row.every(n=>integer(n,0,100))), '신뢰도 배분을 확인하세요.');
+      Array.isArray(row)&&row.length===gestures.length&&row.every(n=>integer(n,0,player.gauge))), '영향력 배분을 확인하세요.');
     const spent=actionCost(actions);
     require(spent<=player.gauge,'영향력 게이지가 부족합니다.');
     player.gauge-=spent;
@@ -247,10 +266,11 @@ export function marketView(game,index){
   const settings=marketSettings(game);
   const publicStory=({symbol,title})=>({symbol,title});
   return {
-    round:game.round,phase:game.phase,prices:[...game.prices],history:clone(game.history),
-    broadcast:{...publicStory(game.broadcast),influence:settings.broadcastInfluence},
+    round:game.round,total:game.total??(game.phase==='end'?game.round:totalRounds),phase:game.phase,
+    prices:[...game.prices],history:game.history.map(({influenceSnapshot,...publicRecord})=>clone(publicRecord)),
+    broadcast:publicStory(game.broadcast),
     posts:game.posts.map(openPost),
-    influences:[...settings.influences],
+    influenceReveal:revealInfluence(game),
     owners:settings.owners.map(owner=>owner.handle),
     frozen:[...game.frozen],
     players:game.players.map((p,i)=>({name:p.name,i,watch:p.watch??null,ready:game.phase==='trade'?Boolean(p.trade):Boolean(p.action)})),

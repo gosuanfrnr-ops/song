@@ -66,18 +66,20 @@ test('cash, trust freeze, independent influence and carry-over are validated',()
 test('a match keeps its sampled broadcasters and owners, with other seeds picking another cast',()=>{
   const one=createMarket(['A'],()=>.01),other=createMarket(['A'],()=>.99);
   const initial=marketView(one,0);
-  assert.equal(initial.broadcast.influence,5);
-  assert.equal(marketView(other,0).broadcast.influence,10);
+  assert.equal(one.broadcastInfluence,5);
+  assert.equal(other.broadcastInfluence,10);
   assert.notDeepEqual(initial.owners,marketView(other,0).owners);
-  assert.notDeepEqual(initial.influences,marketView(other,0).influences);
+  assert.notDeepEqual(one.influences,other.influences);
+  assert.equal(initial.influenceReveal,null);
   step(one,0,'trade',{orders:emptyOrders()},()=>.5);
   step(one,0,'influence',{actions:emptyActions()},()=>.5);
   step(one,0,'next',{},()=>.99);
-  assert.equal(marketView(one,0).broadcast.influence,5);
+  assert.equal(one.broadcastInfluence,5);
+  assert.equal(marketView(one,0).broadcast.influence,undefined);
   assert.deepEqual(marketView(one,0).owners,initial.owners);
 });
 
-test('solo and bot practice complete all ten rounds with 1 through 10 seats',()=>{
+test('solo and bot practice complete all twelve rounds with 1 through 10 seats',()=>{
   for(let size=1;size<=10;size++){
     const rng=seed();
     const game=createMarket(Array.from({length:size},(_,i)=>'Player '+i),rng);
@@ -91,9 +93,20 @@ test('solo and bot practice complete all ten rounds with 1 through 10 seats',()=
     }
     const result=marketView(game,0);
     assert.equal(result.ranking.length,size);
-    assert.equal(result.own.gauge,100);
+    assert.equal(result.own.gauge,120);
     assert.ok(result.ranking.every((p,i)=>i===0||p.worth<=result.ranking[i-1].worth));
   }
+});
+
+test('12 unspent rounds can be used in one action',()=>{
+  const game=createMarket(['A'],()=>.5);
+  game.round=12;
+  game.players[0].gauge=120;
+  step(game,0,'trade',{orders:emptyOrders()},()=>.5);
+  const actions=emptyActions(); actions[0][0]=120;
+  step(game,0,'influence',{actions},()=>.5);
+  assert.equal(game.phase,'end');
+  assert.equal(marketView(game,0).own.gauge,0);
 });
 
 function apiFixture(){
@@ -121,7 +134,7 @@ function apiFixture(){
   };
 }
 
-for(const size of [1,10])test(`online market runs 10 rounds for ${size} seat(s) with hidden credibility`,async()=>{
+for(const size of [1,10])test(`online market runs 12 rounds for ${size} seat(s) with time-limited influence reveals`,async()=>{
   const api=apiFixture(),host=await api('/api/market/create',{input:{name:'Host',size},status:201});
   const path='/api/market/room/'+host.code;
   const view=key=>api(path+'/state',{key});
@@ -138,14 +151,26 @@ for(const size of [1,10])test(`online market runs 10 rounds for ${size} seat(s) 
   const go=(key,action,round,phase,data={})=>api(path+'/action',{key,input:{action,round,phase,...data}});
   const started=await go(host.key,'start');
   assert.equal(started.phase,'trade');
-  for(let round=1;round<=10;round++){
+  for(let round=1;round<=totalRounds;round++){
     const published=await view(keys.at(-1));
     assert.equal(published.round,round);
     assert.equal(published.trusts,undefined);
-    assert.deepEqual(Object.keys(published.broadcast).sort(),['influence','symbol','title']);
-    assert.equal(published.broadcast.influence,started.broadcast.influence);
+    assert.deepEqual(Object.keys(published.broadcast).sort(),['symbol','title']);
+    assert.equal(published.influences,undefined);
+    assert.equal(published.total,12);
+    const expected=round===4?3:round===10?9:null;
+    if(expected===null)assert.equal(published.influenceReveal,null);
+    else{
+      assert.equal(published.influenceReveal.round,expected);
+      assert.equal(published.influenceReveal.social.length,4);
+      assert.ok(published.influenceReveal.sgj>=5&&published.influenceReveal.sgj<=10);
+    }
     assert.deepEqual(published.owners,started.owners);
-    for(const post of published.posts)assert.deepEqual(Object.keys(post).sort(),['account','caption','symbol','title','voice']);
+    for(const post of published.posts){
+      assert.deepEqual(Object.keys(post).sort(),['account','art','caption','symbol','title','voice']);
+      assert.ok(['upbeat','downbeat'].includes(post.art.tone));
+      assert.ok(post.art.variant>=0&&post.art.variant<3);
+    }
     for(const p of published.players)assert.deepEqual(Object.keys(p).sort(),['i','name','ready','watch']);
     await go(host.key,'watch',round,'trade',{symbol:2});
     assert.equal((await view(keys.at(-1))).players[0].watch,2);
@@ -156,13 +181,16 @@ for(const size of [1,10])test(`online market runs 10 rounds for ${size} seat(s) 
     assert.equal(results.history.at(-1).posts.length,4);
     assert.ok(results.history.at(-1).changes.every(n=>Math.abs(n)<=28));
     assert.equal(results.history.length,round);
-    if(round<10){
+    assert.ok(results.history.every(report=>!Object.hasOwn(report,'influenceSnapshot')));
+    if([4,6,10].includes(round))assert.equal(results.influenceReveal.round,round===6?6:expected);
+    else assert.equal(results.influenceReveal,null);
+    if(round<totalRounds){
       assert.equal(results.phase,'result');
       await go(host.key,'next',round,'result');
     }else{
       assert.equal(results.phase,'end');
       assert.equal(results.ranking.length,size);
-      assert.equal(results.own.gauge,100);
+      assert.equal(results.own.gauge,120);
     }
   }
 });
@@ -180,6 +208,9 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await handlers.submit({target:{dataset:{form:'practice'},name:'나',size:'4'},preventDefault(){}});
   assert.match(app.innerHTML,/SGJ/);
   assert.match(app.innerHTML,/신뢰도 100%/);
+  assert.doesNotMatch(app.innerHTML,/영향력 특별 공개/);
+  assert.match(app.innerHTML,/R1 \/ 12/);
+  assert.match(app.innerHTML,/\.\/art\/[a-z]+\.jpg/);
   const click=(act,data)=>handlers.click({target:{closest:selector=>selector==='[data-profile]'?(data?.profile===undefined?null:{dataset:data}):{dataset:{act,...data}}}});
   await click('order',{i:'0',d:'1'});
   await click('trade');
@@ -190,7 +221,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/R1 종가 공개/);
   assert.match(app.innerHTML,/공개 시세/);
   await click('next');
-  assert.match(app.innerHTML,/R2 \/ 10/);
+  assert.match(app.innerHTML,/R2 \/ 12/);
   assert.equal(JSON.parse(saved.get('signal-market-practice-v1')).players[0].gauge,18);
   await click(null,{profile:'3'});
   assert.equal(profile.open,true);
