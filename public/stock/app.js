@@ -1,9 +1,10 @@
 import {
   stocks, accounts, gestures, perks, totalRounds, startCash, trustPerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js';
+} from './engine.js?v=feed-surf';
 
 const app=document.querySelector('#market');
+const profile=document.querySelector('#feed-profile');
 const url=new URL(location.href);
 const code=(url.searchParams.get('room')||'').toUpperCase();
 const online=url.searchParams.get('mode')==='online'||Boolean(code);
@@ -35,7 +36,8 @@ function primer(){
     <p>뉴스를 보고 종목을 거래합니다. 주문과 신뢰도 거래를 확정한 뒤 행동으로 게시물 계정에 영향을 주세요. 라운드 끝에 종목별 등락률이 발표됩니다.</p>
     <p>SGJ 보도는 신뢰도 100%입니다. 네 계정은 한 경기 동안 같은 운영자가 쓰며 신뢰도는 비공개입니다. 낮은 신뢰도의 글은 무시되거나 반대 방향으로 시장을 움직일 수 있습니다.</p>
     <p>라운드마다 신뢰 게이지 +${trustPerRound}점. 남긴 점수는 이월됩니다. 신뢰도가 100%를 넘으면 101%가 1%로 돌아가는 크랙이 발생합니다.</p>
-    <p>거래 턴에 계정 하나를 골라 신뢰도 매수 ${perks.boost.price}원 또는 신뢰도 동결 ${perks.freeze.price}원을 쓸 수 있습니다. 동결은 해당 라운드의 행동과 자연 변동을 막습니다.</p>
+    <p>거래 턴에 계정 하나를 골라 신뢰도 매수 ${perks.boost.price}원 또는 동결 ${perks.freeze.price}원을 쓸 수 있습니다. 매수는 +${perks.boost.points}%p, 동결은 해당 라운드의 행동과 자연 변동을 막습니다.</p>
+    <p>관심 종목을 서로 공유할 수 있습니다. 여러 참가자가 같은 계정에 같은 방향으로 행동하면 그 방향에 최대 3%p가 보태집니다.</p>
     <p>시작 현금 ${money(startCash)}원. 10라운드 종료 시 현금과 주식 평가액의 합을 비교합니다.</p>
   </details></div>`;
 }
@@ -74,9 +76,41 @@ function lobby(){
 
 function broadcast(){
   return `<section class="market-broadcast" aria-labelledby="sgj-title">
-    <div class="broadcast-top"><strong id="sgj-title">SGJ</strong><span>신뢰도 100%</span></div>
-    <div class="broadcast-caption"><small>시장 뉴스 · R${view.round}</small><h2>${esc(view.broadcast.title)}</h2></div>
+    <div class="broadcast-top"><strong id="sgj-title">SGJ <i>LIVE</i></strong><span>신뢰도 100%</span></div>
+    <div class="broadcast-caption"><div><small>속보</small><span>SGJ 앵커 · R${view.round}</span></div><h2>${esc(view.broadcast.title)}</h2></div>
   </section>`;
+}
+
+const profileTabs=['사진첩','블로그','타래','미니홈피'];
+
+function profileEntry(post, round, expanded=false){
+  const chest=accounts[post.account], stock=stocks[post.symbol];
+  const title=post.voice||post.title;
+  return `<article class="profile-entry ${chest.color}">
+    <div class="social-thumb" aria-hidden="true"><b>${chest.icon}</b><span>${stock.symbol}</span></div>
+    <div class="profile-copy"><small>R${round} · ${stock.name}</small><h3>${esc(title)}</h3>
+    ${expanded?`<p>${esc(post.caption)}</p>`:`<details><summary>글 펼치기</summary><p>${esc(post.caption)}</p></details>`}
+    </div></article>`;
+}
+
+function showProfile(index){
+  const info=accounts[index];
+  if(!profile||!info||!view)return;
+  const entries=[
+    {round:view.round,posts:view.posts},
+    ...view.history.filter(h=>h.round<view.round&&h.posts).slice().reverse(),
+  ].flatMap(({round,posts})=>posts.filter(post=>post.account===index).map(post=>({round,post})));
+  profile.className='feed-profile '+info.color;
+  profile.innerHTML=`<div class="profile-header">
+    <strong>${info.platform} / ${profileTabs[index]}</strong><form method="dialog"><button>시장으로 돌아가기</button></form>
+  </div><div class="profile-hero">
+    <div class="profile-symbol" aria-hidden="true">${info.icon}</div><div>
+      <h2 id="feed-profile-title">${info.handle}</h2><p>${entries.length}개 게시물 · R${entries.at(-1)?.round||view.round}~R${view.round}</p>
+    </div></div>
+    <nav class="profile-tabs" aria-label="계정 둘러보기">${accounts.map((a,i)=>`<button type="button" data-profile="${i}" aria-current="${i===index?'page':'false'}">${a.platform}</button>`).join('')}</nav>
+    <div class="profile-archive">${entries.map(({post,round},i)=>profileEntry(post,round,i===0)).join('')}</div>`;
+  if(!profile.open)profile.showModal();
+  profile.scrollTop=0;
 }
 
 function social(){
@@ -86,9 +120,11 @@ function social(){
     <div class="social-grid">${view.posts.map((post,i)=>{
       const info=accounts[post.account];
       return `<article class="social-card ${info.color}">
-        <div class="social-thumb" aria-hidden="true"><b>${info.icon}</b><span>${stocks[post.symbol].symbol}</span></div>
-        <div class="social-body"><div class="account"><b>${info.platform}</b><span>${info.handle}</span></div>
-        <h3>${esc(post.title)}</h3><p>${esc(post.caption)}</p>
+        <button type="button" data-profile="${i}" class="profile-link" aria-haspopup="dialog" aria-label="${info.platform} ${info.handle} 지난 글 보기">
+          <span class="social-thumb" aria-hidden="true"><b>${info.icon}</b><span>${stocks[post.symbol].symbol}</span></span>
+          <span class="account"><b>${info.platform}</b><span>${info.handle} ↗</span></span>
+        </button>
+        <div class="social-body"><h3>${esc(post.voice||post.title)}</h3><p class="post-caption">${esc(post.caption)}</p>
         ${view.frozen[i]?'<span class="frozen">이번 라운드 동결</span>':''}
         ${editable&&!view.frozen[i]?`<div class="gesture-grid">${gestures.map((g,j)=>button('gesture',
           `${g.label} <b>${signed(g.points)}%p</b>${actions[i][j]?` <small>×${actions[i][j]}</small>`:''}`,
@@ -98,6 +134,23 @@ function social(){
       </article>`;
     }).join('')}</div>
     ${editable?`<div class="round-control"><span>남은 게이지는 다음 라운드로 이월됩니다.</span>${button('influence','행동 확정','','primary')}</div>`:''}
+  </section>`;
+}
+
+function watchBoard(){
+  const canWatch=['trade','action'].includes(view.phase);
+  const selected=view.players[view.own.i].watch;
+  const byStock=stocks.map((stock,i)=>({
+    ...stock, i, names:view.players.filter(p=>p.watch===i).map(p=>esc(p.name)),
+  }));
+  if(!canWatch&&!byStock.some(stock=>stock.names.length))return '';
+  return `<section class="watch-board"><div class="section-title"><h2>관심 종목</h2><span>참가자와 관심을 공유합니다</span></div>
+    <div class="watch-picks">${byStock.filter(stock=>canWatch||stock.names.length).map(stock=>`
+      ${canWatch?button('watch',`${stock.symbol}${stock.names.length?` <b>${stock.names.length}</b>`:''}`,
+        `data-i="${stock.i}" aria-pressed="${selected===stock.i}" aria-label="${stock.name} 관심 종목 공유"`):
+        `<span>${stock.symbol} <b>${stock.names.length}</b></span>`}`).join('')}</div>
+    <div class="watch-names">${byStock.filter(stock=>stock.names.length).map(stock=>
+      `<span><b>${stock.symbol}</b> ${stock.names.join(', ')}</span>`).join('')}</div>
   </section>`;
 }
 
@@ -166,7 +219,7 @@ function render(){
   if(view.phase==='lobby'){app.innerHTML=lobby()+status;return}
   app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${totalRounds}</b><span>${steps[view.phase]}</span></div>
     <div><span>현금 <b>${money(view.own.cash)}원</b></span><span>총 자산 <b>${money(view.own.worth)}원</b></span></div>
-  </div>${results()}${broadcast()}${social()}${marketTable()}${history()}${primer()}${status}`;
+  </div>${results()}${broadcast()}${social()}${watchBoard()}${marketTable()}${history()}${primer()}${status}`;
 }
 
 function useView(next){
@@ -251,6 +304,8 @@ app.addEventListener('change',event=>{
 });
 
 app.addEventListener('click',async event=>{
+  const accountLink=event.target.closest('[data-profile]');
+  if(accountLink?.dataset?.profile!==undefined){showProfile(Number(accountLink.dataset.profile));return}
   const button=event.target.closest('button[data-act]');
   if(!button||button.disabled||busy)return;
   const {act}=button.dataset,i=Number(button.dataset.i),j=Number(button.dataset.j);
@@ -269,6 +324,7 @@ app.addEventListener('click',async event=>{
       if(actionCost(actions)+Math.abs(gestures[j].points)<=view.own.gauge&&!view.frozen[i])actions[i][j]++;
       render();
     }else if(act==='clear-gesture'){actions[i].fill(0);render()}
+    else if(act==='watch')await submit(act,{symbol:view.players[view.own.i].watch===i?null:i});
     else if(act==='trade')await submit(act,{orders,perk:kind?{kind,account}:null});
     else if(act==='influence')await submit(act,{actions});
     else await submit(act);
@@ -279,6 +335,11 @@ app.addEventListener('click',async event=>{
       app.querySelector(`[data-act="${act}"][data-i="${i}"]${selector}:not(:disabled)`)?.focus({preventScroll:true});
     }
   }
+});
+
+profile?.addEventListener('click',event=>{
+  const accountLink=event.target.closest('[data-profile]');
+  if(accountLink)showProfile(Number(accountLink.dataset.profile));
 });
 
 render();

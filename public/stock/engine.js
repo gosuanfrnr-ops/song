@@ -10,7 +10,7 @@ export const stocks = [
 
 export const accounts = [
   {platform:'인스타샷', handle:'@차트언니', icon:'◎', color:'pink'},
-  {platform:'네잎블로그', handle:'장마감노트', icon:'✎', color:'green'},
+  {platform:'네잎블로그', handle:'따봉이의 장마감노트', icon:'👍', color:'green'},
   {platform:'엑수', handle:'@호가레이더', icon:'×', color:'ink'},
   {platform:'싸이타운', handle:'주주 일기장', icon:'〰', color:'orange'},
 ];
@@ -20,8 +20,8 @@ export const gestures = [
   {label:'악플 달기', points:-1}, {label:'가짜뉴스 퍼뜨리기', points:-2},
 ];
 export const perks = {
-  boost:{label:'신뢰도 매수', price:100, description:'+5%p'},
-  freeze:{label:'신뢰도 동결', price:150, description:'이번 라운드 행동·자연 변동 차단'},
+  boost:{label:'신뢰도 매수', price:14, points:14, description:'+14%p'},
+  freeze:{label:'신뢰도 동결', price:18, description:'이번 라운드 행동·자연 변동 차단'},
 };
 export const totalRounds = 10;
 export const startCash = 1000;
@@ -41,11 +41,27 @@ const stories = [
   ['분기 매출 전망 하향',-1,11], ['내부 성과급 갈등 보도',-1,5],
 ];
 const broadcastStories = stories.filter(([title]) => !title.includes('염문설') && !title.includes('추진'));
-const captions = [
-  '오늘 피드에서 제일 말 많은 소식. 여러분 생각은요?',
-  '장 마감 전 체크할 이슈. 후속 자료가 나오면 업데이트합니다.',
-  '방금 들어온 제보. 이거 시장에 반영된 건가?',
-  '주주 일기장에 스크랩. 오늘 종가 나오면 다시 읽어봐야지.',
+const voices = [
+  {
+    good:['요즘 이거 없으면 못 산대요 📸','한 번만 체험하려다 찜 해버림','이 회사 요즘 폼 미쳤다 ✨'],
+    bad:['이거 산 분들 잠깐 모여 봐요 😬','오늘 협찬 문의는 일단 쉬어갈게요','예쁜 건 알겠는데 이건 좀…'],
+    caption:['%s 요즘 난리래요. 제 장바구니엔 이미 있음. #내돈내산예정','%s 얘기 보고 언니가 냅다 들고 와봄. 어떤지 댓글 줘요!'],
+  },
+  {
+    good:['따봉이의 오늘 한 줄 공부','이 종목은 이웃 공개로 남겨둡니다','차트에 초록 형광펜 쳤습니다'],
+    bad:['[내돈내산] 오늘 울면서 정리한 글','따봉이도 이 건은 일단 보류','이웃님들, 체크리스트 갱신합니다'],
+    caption:['1. %s 얘기가 올라왔어요. 2. 일단 스크랩. 3. 이웃님 의견 받습니다 👍','오늘의 메모는 ‘%s’. 냅다 사고 후회하기 전에 밑줄부터.'],
+  },
+  {
+    good:['헉 이거 찐이면 간다','차트 켜봐 지금','이 종목 타래 여는 중 🧵'],
+    bad:['야 이거 누가 설명 좀','방금 봄. 나만 얼음 됨?','아니 이 타이밍에 이게 뜬다고?'],
+    caption:['%s / 진짜냐고… 후속 제보는 인용 ㄱ','%s 이거 나만 이제 봄? 캡처해둠'],
+  },
+  {
+    good:['오늘의 기분 ˚설렘˚','☆ 주주일기 드디어 반짝임 ☆','내 미니미 오늘도 웃는다 ^_^'],
+    bad:['오늘의 기분 ˚눈물˚','방명록에 위로 좀 남겨주세여','내 포트폴리오는 지금 비 오는 중 ☂'],
+    caption:['친구가 %s 얘기해줬ㄷr… 일단 일기에 적어둠. 도토리 한 알만.', '오늘은 %s 때문에 장마감 보고 또 봤ㄷr… 일촌이면 댓글 ㄱ'],
+  },
 ];
 
 export const emptyOrders = () => stocks.map(() => 0);
@@ -61,7 +77,7 @@ function story(symbol, rng, verified) {
   const stock = stocks[symbol];
   const list = [...(verified?broadcastStories:stories),[stock.good,1,14],[stock.bad,-1,14]];
   const [topic,direction,impact] = pick(list,rng);
-  return {symbol,title:stock.name+' · '+topic,direction,impact};
+  return {symbol,title:stock.name+' · '+topic,direction,impact,topic};
 }
 
 function startRound(game, rng) {
@@ -71,13 +87,16 @@ function startRound(game, rng) {
   game.posts = accounts.map((_,i) => {
     // One independent pick per account, so several accounts may cover the same stock.
     const item = story(pick(symbols,rng),rng,false);
-    return {...item, account:i, caption:captions[i], roll:rng()};
+    const voice = voices[i];
+    return {...item,account:i,roll:rng(),voice:pick(item.direction>0?voice.good:voice.bad,rng),
+      caption:pick(voice.caption,rng).replace('%s',stocks[item.symbol].name+' '+item.topic)};
   });
   game.frozen = accounts.map(() => false);
   game.players.forEach(player => {
     player.gauge+=trustPerRound;
     player.trade=null;
     player.action=null;
+    player.watch=null;
   });
   game.phase='trade';
 }
@@ -116,33 +135,50 @@ export function postMove(trust, direction, impact, roll) {
   return direction*impact*(trust/100)**1.35;
 }
 
+const openPost=({symbol,title,account,voice,caption})=>({symbol,title,account,voice,caption});
+
+function socialDelta(votes){
+  const net=votes.reduce((sum,n)=>sum+n,0);
+  if(!net)return 0;
+  const sign=Math.sign(net);
+  const allies=votes.filter(n=>Math.sign(n)===sign).length;
+  const bonus=bounded(allies-1,0,3);
+  const magnitude=Math.abs(net);
+  const moderated=Math.min(magnitude,14)+Math.max(0,magnitude-14)*.35;
+  return sign*Math.min(25,Math.round(moderated)+bonus);
+}
+
 function settle(game, rng) {
-  const effects=accounts.map(()=>0);
-  for(const player of game.players){
-    if(player.trade?.kind==='boost')effects[player.trade.account]+=5;
-    player.action.forEach((row,i)=>{effects[i]+=row.reduce((n,count,j)=>n+count*gestures[j].points,0)});
-  }
+  const votes=accounts.map((_,i)=>game.players.map(player=>player.action[i]
+    .reduce((sum,count,j)=>sum+count*gestures[j].points,0)));
   game.trusts=game.trusts.map((trust,i)=>{
-    const drift=game.frozen[i]?0:Math.floor(rng()*9)-4;
-    return changeTrust(trust,effects[i]+drift);
+    const drift=Math.floor(rng()*7)-3;
+    const boosts=game.players.filter(p=>p.trade?.kind==='boost'&&p.trade.account===i).length;
+    const bought=perks.boost.points*Math.min(2,boosts);
+    return changeTrust(trust,bought+(game.frozen[i]?0:socialDelta(votes[i])+drift));
   });
   const moves=stocks.map(()=>0);
   const verified=game.broadcast;
-  moves[verified.symbol]+=verified.direction*verified.impact;
+  moves[verified.symbol]+=verified.direction*verified.impact*.85;
   for(const post of game.posts){
     moves[post.symbol]+=postMove(game.trusts[post.account],post.direction,post.impact,post.roll);
   }
   const before=game.prices;
-  game.prices=before.map((price,i)=>Math.max(8,Math.round(price*(1+bounded(moves[i],-42,42)/100))));
+  game.prices=before.map((price,i)=>bounded(Math.round(price*(1+moves[i]/100)),
+    Math.max(8,Math.ceil(price*72/100)),Math.floor(price*128/100)));
   const changes=game.prices.map((price,i)=>Number(((price/before[i]-1)*100).toFixed(1)));
-  game.history.push({round:game.round,before:[...before],prices:[...game.prices],changes});
+  game.history.push({round:game.round,before:[...before],prices:[...game.prices],changes,posts:game.posts.map(openPost)});
   game.phase=game.round===totalRounds?'end':'result';
 }
 
 export function marketAction(game, index, input, rng = Math.random) {
   const player=game.players[index];
   require(player && input && input.round===game.round && input.phase===game.phase,'진행 단계가 변경됐습니다.');
-  if(input.action==='trade'){
+  if(input.action==='watch'){
+    require(['trade','action'].includes(game.phase)&&(input.symbol===null||integer(input.symbol,0,stocks.length-1)),
+      '관심 종목을 확인하세요.');
+    player.watch=input.symbol;
+  }else if(input.action==='trade'){
     require(game.phase==='trade'&&!player.trade,'아직 거래할 수 없거나 주문이 확정됐습니다.');
     const perk=input.perk??null;
     const quote=tradeQuote(player.cash,player.shares,game.prices,input.orders,perk);
@@ -177,9 +213,9 @@ export function marketView(game,index){
   return {
     round:game.round,phase:game.phase,prices:[...game.prices],history:clone(game.history),
     broadcast:publicStory(game.broadcast),
-    posts:game.posts.map(({account,caption,...item})=>({...publicStory(item),account,caption})),
+    posts:game.posts.map(openPost),
     frozen:[...game.frozen],
-    players:game.players.map((p,i)=>({name:p.name,i,ready:game.phase==='trade'?Boolean(p.trade):Boolean(p.action)})),
+    players:game.players.map((p,i)=>({name:p.name,i,watch:p.watch??null,ready:game.phase==='trade'?Boolean(p.trade):Boolean(p.action)})),
     own:player?{i:index,cash:player.cash,shares:[...player.shares],gauge:player.gauge,worth:worth(player,game.prices)}:null,
     ranking:game.phase==='end'?game.players.map((p,i)=>({name:p.name,i,worth:worth(p,game.prices)}))
       .sort((a,b)=>b.worth-a.worth):null,
@@ -196,15 +232,24 @@ export function playBots(game,rng=Math.random){
       const orders=emptyOrders();
       const toSell=player.shares.flatMap((n,j)=>n&&rng()<.35?[j]:[]);
       for(const j of toSell)orders[j]=-Math.ceil(player.shares[j]/2);
-      const prefer=game.broadcast.direction>0&&rng()<.65?game.broadcast.symbol:Math.floor(rng()*stocks.length);
+      const goodPosts=game.posts.filter(post=>post.direction>0);
+      const prefer=i%3===1&&game.broadcast.direction>0?game.broadcast.symbol:
+        i%3===2&&goodPosts.length?pick(goodPosts,rng).symbol:Math.floor(rng()*stocks.length);
+      stepWatch(game,i,prefer,rng);
       const cash=player.cash-orders.reduce((sum,n,j)=>sum+n*game.prices[j],0);
       orders[prefer]+=Math.floor(cash*(.2+rng()*.32)/game.prices[prefer]);
       marketAction(game,i,{...meta,action:'trade',orders,perk:null},rng);
     }else if(phase==='action'&&!player.action){
       const actions=emptyActions();
       const open=accounts.flatMap((_,j)=>game.frozen[j]?[]:[j]);
-      if(open.length&&player.gauge>=2)actions[pick(open,rng)][rng()<.67?0:2]=Math.floor(player.gauge*(.3+rng()*.5));
+      const held=game.posts.filter(post=>open.includes(post.account)&&player.shares[post.symbol]>0);
+      const desired=held.length?pick(held,rng):null;
+      if(open.length&&player.gauge>=2)actions[desired?.account??pick(open,rng)][desired?.direction===-1?2:0]=Math.floor(player.gauge*(.25+rng()*.48));
       marketAction(game,i,{...meta,action:'influence',actions},rng);
     }
   }
+}
+
+function stepWatch(game,i,symbol,rng){
+  marketAction(game,i,{round:game.round,phase:game.phase,action:'watch',symbol},rng);
 }
