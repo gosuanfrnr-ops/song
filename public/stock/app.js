@@ -1,7 +1,8 @@
 import {
-  stocks, accounts, gestures, perks, totalRounds, startCash, influencePerRound,
+  stocks, accounts, gestures, totalRounds, startCash, influencePerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=ant-war';
+} from './engine.js?v=field-notes';
+import {postReplies} from './editorial.js?v=field-notes';
 
 const app=document.querySelector('#market');
 const profile=document.querySelector('#feed-profile');
@@ -19,7 +20,7 @@ const signed=n=>(n>0?'+':'')+String(n);
 const color=n=>n>0?'up':n<0?'down':'flat';
 const steps={trade:'거래',action:'행동',result:'시세 공개',end:'최종 정산'};
 let game=null, view=null, busy=false, error='', phaseKey='', revision=0, socket=null;
-let orders=emptyOrders(), actions=emptyActions(), kind='', account=0;
+let orders=emptyOrders(), actions=emptyActions(), orderUnit=1;
 let key=read(keyName(code));
 try { if(!online&&url.searchParams.get('mode')==='practice')game=JSON.parse(read(practiceKey)); } catch {}
 
@@ -37,7 +38,6 @@ function primer(){
     <p>SGJ 보도의 신뢰도는 100%이고, 영향력은 경기마다 5~10%로 정해집니다. 영향력은 소식에 시장이 반응할 확률입니다. 3라운드 수치는 4라운드에, 6라운드 수치는 6라운드 정산 직후에, 9라운드 수치는 10라운드에 공개됩니다.</p>
     <p>SNS 운영자와 시작 영향력은 경기마다 무작위로 정합니다. 신뢰도는 비공개이며, 낮으면 게시물의 효과가 약해지거나 방향이 뒤집힐 수 있습니다. 신뢰도 101%는 크랙으로 1%가 됩니다.</p>
     <p>라운드마다 영향력 게이지 +${influencePerRound}점. 남긴 점수는 이월됩니다. 같은 계정에 같은 방향으로 행동하면 최대 3%p가 보태집니다.</p>
-    <p>거래 턴에 신뢰도 매수 ${perks.boost.price}원(+${perks.boost.points}%p) 또는 동결 ${perks.freeze.price}원을 쓸 수 있습니다. 동결된 계정의 신뢰도는 해당 라운드에 고정됩니다.</p>
     <p>시작 현금 ${money(startCash)}원. ${totalRounds}라운드 종료 시 현금과 주식 평가액의 합을 비교합니다.</p>
   </details></div>`;
 }
@@ -109,21 +109,38 @@ function influenceBrief(){
   </aside>`;
 }
 
+function reactionSummary({likes,reposts,insults,rumors}){
+  return `<div class="profile-reactions"><span>♥ 좋아요 <b>${likes}</b></span>
+    <span>↗ 리포스트 <b>${reposts}</b></span><span>댓글 <b>${insults+rumors}</b></span></div>`;
+}
+
+function commentThread(post,round){
+  const replies=postReplies(post.account,round,post.symbol,post.reactions);
+  if(!replies.length)return '';
+  return `<ul class="profile-comments" aria-label="댓글 목록">${replies.map(reply=>`<li>
+    <div><b>${esc(reply.name)}</b> <small>${reply.kind==='rumors'?'가짜뉴스':'악플'}${reply.copies>1?' · '+reply.copies+'건':''}</small></div>
+    <p>${esc(reply.text)}</p>
+  </li>`).join('')}</ul>`;
+}
+
 function profileEntry(post, round, expanded=false){
   const chest=accounts[post.account], stock=stocks[post.symbol];
   const title=post.voice||post.title;
   return `<article class="profile-entry ${chest.color}">
     ${postThumbnail(post)}
     <div class="profile-copy"><small>R${round} · ${stock.name}</small><h3>${esc(title)}</h3>
-    ${expanded?`<p>${esc(post.caption)}</p>`:`<details><summary>글 펼치기</summary><p>${esc(post.caption)}</p></details>`}
+    ${post.reactions?reactionSummary(post.reactions):''}
+    ${expanded?`<p>${esc(post.caption)}</p>${post.reactions?commentThread(post,round):''}`:
+      `<details><summary>본문과 댓글 보기</summary><p>${esc(post.caption)}</p>${post.reactions?commentThread(post,round):''}</details>`}
     </div></article>`;
 }
 
 function showProfile(index){
   const info=accounts[index];
   if(!profile||!info||!view)return;
+  const settledPosts=view.history.at(-1)?.round===view.round?view.history.at(-1).posts:null;
   const entries=[
-    {round:view.round,posts:view.posts},
+    {round:view.round,posts:settledPosts||view.posts},
     ...view.history.filter(h=>h.round<view.round&&h.posts).slice().reverse(),
   ].flatMap(({round,posts})=>posts.filter(post=>post.account===index).map(post=>({round,post})));
   profile.className='feed-profile '+info.color;
@@ -151,7 +168,6 @@ function social(){
           <span class="account"><i class="account-avatar" aria-hidden="true"></i><b>${info.platform}</b><span>${esc(owner(i))} ↗</span></span>
         </button>
         <div class="social-body"><h3>${esc(post.voice||post.title)}</h3><p class="post-caption">${esc(post.caption)}</p>
-        ${view.frozen[i]?'<div class="feed-metrics"><span class="frozen">신뢰도 동결</span></div>':''}
         ${editable?`<div class="gesture-grid">${gestures.map((g,j)=>button('gesture',
           `${g.label} <b>${signed(g.points)}%p</b>${actions[i][j]?` <small>×${actions[i][j]}</small>`:''}`,
           `data-i="${i}" data-j="${j}" ${left<Math.abs(g.points)?'disabled':''}`)).join('')}</div>
@@ -180,8 +196,8 @@ function watchBoard(){
   </section>`;
 }
 
-function quote(nextOrders=orders,nextKind=kind,nextAccount=account){
-  return tradeQuote(view.own.cash,view.own.shares,view.prices,nextOrders,nextKind?{kind:nextKind,account:nextAccount}:null);
+function quote(nextOrders=orders){
+  return tradeQuote(view.own.cash,view.own.shares,view.prices,nextOrders);
 }
 
 function canOrder(i, delta){
@@ -194,22 +210,20 @@ function marketTable(){
   const previous=view.history.at(-1);
   return `<section class="market-panel"><div class="section-title"><h2>${['result','end'].includes(view.phase)?'공개 시세':'종목과 내 주문'}</h2>
     <span>${editing?`확정 후 현금 <b>${money(quote().cash)}원</b>`:'내 보유 수량'}</span></div>
+    ${editing?`<div class="order-units" role="group" aria-label="한 번에 주문할 수량">
+      <span>주문 단위</span>${[1,10].map(n=>button('order-unit',n+'주',`data-i="${n}" aria-pressed="${orderUnit===n}"`)).join('')}
+    </div>`:''}
     <table class="stock-table"><thead><tr><th scope="col">종목</th><th scope="col">가격 / 등락</th><th scope="col">보유</th>${editing?'<th scope="col">주문</th>':''}</tr></thead>
     <tbody>${stocks.map((stock,i)=>{
       const change=previous?.changes[i];
       return `<tr><th scope="row"><b>${stock.name}</b><small>${stock.symbol} · ${stock.industry}</small></th>
       <td><b>${money(view.prices[i])}원</b><small class="${color(change)}">${change===undefined?'기준가':signed(change)+'%'}</small></td>
       <td>${own.shares[i]}주</td>
-      ${editing?`<td><div class="stepper">${button('order','−',`data-i="${i}" data-d="-1" aria-label="${stock.name} 매도 1주" ${canOrder(i,-1)?'':'disabled'}`)}
-        <output>${signed(orders[i])}</output>${button('order','+',`data-i="${i}" data-d="1" aria-label="${stock.name} 매수 1주" ${canOrder(i,1)?'':'disabled'}`)}</div></td>`:''}
+      ${editing?`<td><div class="stepper">${button('order','−',`data-i="${i}" data-d="${-orderUnit}" aria-label="${stock.name} 매도 ${orderUnit}주" ${canOrder(i,-orderUnit)?'':'disabled'}`)}
+        <output>${signed(orders[i])}</output>${button('order','+',`data-i="${i}" data-d="${orderUnit}" aria-label="${stock.name} 매수 ${orderUnit}주" ${canOrder(i,orderUnit)?'':'disabled'}`)}</div></td>`:''}
       </tr>`;
     }).join('')}</tbody></table>
-    ${editing?`<div class="perk-fields">
-      <label>유료 행동<select id="perk-kind"><option value="">사용 안 함</option>${Object.entries(perks).map(([name,p])=>
-        `<option value="${name}"${kind===name?' selected':''}>${p.label} · ${p.price}원</option>`).join('')}</select></label>
-      ${kind?`<label>대상 계정<select id="perk-account">${accounts.map((_,i)=>`<option value="${i}"${i===account?' selected':''}>${esc(owner(i))}</option>`).join('')}</select></label>
-        <small>${perks[kind].description}</small>`:''}
-    </div><div class="round-control"><span>+ 매수 · − 매도</span>${button('trade','거래 확정','','primary')}</div>`:''}
+    ${editing?`<div class="round-control"><span>+ 매수 · − 매도</span>${button('trade','거래 확정','','primary')}</div>`:''}
   </section>`;
 }
 
@@ -252,7 +266,7 @@ function useView(next){
   if(online&&next.revision<revision)return;
   revision=next.revision||0;
   const stage=next.round+':'+next.phase;
-  if(stage!==phaseKey){orders=emptyOrders();actions=emptyActions();kind='';account=0;phaseKey=stage}
+  if(stage!==phaseKey){orders=emptyOrders();actions=emptyActions();phaseKey=stage}
   view=next;
   render();
 }
@@ -320,15 +334,6 @@ app.addEventListener('submit',async event=>{
   }catch(e){error=e.message;render()}finally{busy=false}
 });
 
-app.addEventListener('change',event=>{
-  if(!view||view.phase!=='trade')return;
-  if(event.target.id==='perk-kind'){
-    try{quote(orders,event.target.value);kind=event.target.value;error=''}
-    catch(e){error=e.message}
-    render();
-  }else if(event.target.id==='perk-account'){account=Number(event.target.value)}
-});
-
 app.addEventListener('click',async event=>{
   const accountLink=event.target.closest('[data-profile]');
   if(accountLink?.dataset?.profile!==undefined){showProfile(Number(accountLink.dataset.profile));return}
@@ -342,6 +347,9 @@ app.addEventListener('click',async event=>{
     }else if(act==='copy'){
       const input=app.querySelector('#market-invite');
       input.select();await navigator.clipboard.writeText(input.value);error='초대 링크를 복사했습니다.';render();
+    }else if(act==='order-unit'){
+      if([1,10].includes(i))orderUnit=i;
+      render();
     }else if(act==='order'){
       const d=Number(button.dataset.d);
       if(canOrder(i,d))orders[i]+=d;
@@ -351,13 +359,13 @@ app.addEventListener('click',async event=>{
       render();
     }else if(act==='clear-gesture'){actions[i].fill(0);render()}
     else if(act==='watch')await submit(act,{symbol:view.players[view.own.i].watch===i?null:i});
-    else if(act==='trade')await submit(act,{orders,perk:kind?{kind,account}:null});
+    else if(act==='trade')await submit(act,{orders});
     else if(act==='influence')await submit(act,{actions});
     else await submit(act);
   }catch(e){error=e.message;render()}finally{
     busy=false;
-    if(event.detail===0&&['order','gesture'].includes(act)){
-      const selector=act==='order'?`[data-d="${button.dataset.d}"]`:`[data-j="${j}"]`;
+    if(event.detail===0&&['order','order-unit','gesture'].includes(act)){
+      const selector=act==='order'?`[data-d="${button.dataset.d}"]`:act==='gesture'?`[data-j="${j}"]`:'';
       app.querySelector(`[data-act="${act}"][data-i="${i}"]${selector}:not(:disabled)`)?.focus({preventScroll:true});
     }
   }

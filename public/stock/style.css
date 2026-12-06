@@ -161,13 +161,10 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .account { display:flex; align-items:center; flex-wrap:wrap; gap:2px 6px; margin:0 0 6px; font-size:11px; color:var(--channel) }
 .account span,.social-body p { color:var(--muted) }
 .social-body p { font-size:12px }
-.feed-metrics { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-bottom:6px }
 .gesture-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px }
 .gesture-grid button { min-height:44px; padding:4px; line-height:1.25; font-size:11px }
 .gesture-grid b { display:inline-block; color:var(--cyan) }
 .quiet { border:0; background:transparent; padding:4px 0; color:var(--muted); font-size:11px }
-.frozen { display:inline-block; font-size:11px; color:var(--falling); border:1px solid currentColor; border-radius:4px; padding:1px 4px }
-.green .frozen,.orange .frozen { color:#395c86 }
 .watch-board { margin:12px 0; padding:10px; border-radius:9px; background:#203246; border:1px solid var(--line) }
 .watch-board .section-title h2 { font-size:16px }
 .watch-picks,.watch-names { display:flex; flex-wrap:wrap; gap:5px 8px }
@@ -195,11 +192,17 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .profile-tabs button[aria-current=page] { background:var(--profile-strip); font-weight:800 }
 .profile-archive { display:grid; gap:6px }
 .profile-entry { display:grid; grid-template-columns:120px minmax(0,1fr); background:var(--profile-strip); border-color:transparent }
-.profile-entry .social-thumb { height:100%; width:100%; min-height:80px; aspect-ratio:auto }
+.profile-entry .social-thumb { width:100%; min-height:80px; aspect-ratio:1; align-self:start }
 .profile-entry .meme-sticker { width:25px; bottom:3px; right:3px; border-width:1px }
 .profile-entry .profile-copy { padding:7px 10px }
 .profile-entry h3,.profile-entry p { margin:3px 0 0 }
 .profile-entry summary { color:var(--profile-text); font-size:12px; margin-top:4px }
+.profile-reactions { display:flex; flex-wrap:wrap; gap:2px 10px; margin:4px 0; color:var(--profile-muted); font-size:11px }
+.profile-reactions b { color:var(--profile-text); font-variant-numeric:tabular-nums }
+.profile-comments { list-style:none; padding:0; margin:7px 0 0; font-size:12px }
+.profile-comments li { border-top:1px solid color-mix(in srgb,var(--profile-muted) 45%,transparent); padding:5px 0 }
+.profile-comments li > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 6px }
+.profile-comments li p { margin-top:2px }
 .orange .profile-entry .profile-copy p { border:1px dashed #c991bf; border-radius:6px; padding:5px; background:#fff8f1 }
 .market-panel { margin:10px 0; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--panel) }
 .stock-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums }
@@ -213,8 +216,9 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .stepper { display:flex; justify-content:end; align-items:center; gap:2px }
 .stepper button { width:34px; min-height:38px; padding:0; font-size:18px }
 .stepper output { display:inline-block; min-width:25px; text-align:center }
-.perk-fields { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:10px 0 2px }
-.perk-fields label { margin:0 }
+.order-units { display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin:0 0 7px; color:var(--muted); font-size:12px }
+.order-units button { min-width:50px; min-height:36px; padding:3px 8px }
+.order-units [aria-pressed=true] { background:var(--cyan); color:#112631; font-weight:800 }
 .round-control,.waiting { padding:8px 10px; margin:8px 0; border-radius:7px; background:#1c2d40 }
 .round-control span,.waiting { color:var(--muted); font-size:13px }
 .leaderboard ol { list-style:none; padding:0; margin:0 0 10px }
@@ -232,7 +236,6 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   .stock-table small { font-size:10px }
   .stepper button { width:31px }
   .stepper output { min-width:20px }
-  .perk-fields label { flex:1; min-width:125px }
   select,input { font-size:16px }
   .market-broadcast { background-position:center,58% 42% }
   .profile-entry { grid-template-columns:82px minmax(0,1fr) }
