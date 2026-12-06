@@ -1,7 +1,7 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=feed-mix';
+} from './engine.js?v=community-mood';
 import {postReplies} from './replies.js?v=feed-mix';
 
 const app=document.querySelector('#market');
@@ -38,7 +38,7 @@ function primer(){
     <p>뉴스를 보고 매수·매도를 확정한 뒤, 행동 턴에 SNS 계정의 영향력을 조절하세요. 라운드 끝에 종목별 등락률이 발표됩니다.</p>
     <p>SGJ 보도의 신뢰도는 100%이고, 영향력은 경기마다 5~10%로 정해집니다. 영향력은 소식에 시장이 반응할 확률입니다. 3라운드 수치는 4라운드에, 6라운드 수치는 6라운드 정산 직후에, 9라운드 수치는 10라운드에 공개됩니다.</p>
     <p>SNS 운영자와 시작 영향력은 경기마다 무작위로 정합니다. 각 SNS는 30~50%에서 시작합니다. 신뢰도는 비공개이며, 낮으면 게시물의 효과가 약해지거나 방향이 뒤집힐 수 있습니다. 신뢰도 101%는 크랙으로 1%가 됩니다.</p>
-    <p>일곱 매체는 주로 종목 소식을 올립니다. 한 라운드에 최대 두 자리는 생활 뉴스, 잡담 또는 SNS 계정의 영향력 호재·악재로 바뀝니다.</p>
+    <p>SNS 피드는 종목 소식 75%, 잡담 5%, 영향력+와 영향력- 각각 10% 비율로 섞입니다. SGJ는 종목 뉴스나 생활 뉴스를 방송합니다.</p>
     <p>정산 때 플레이어 행동과 수상·사과문 같은 계정 소식으로 영향력이 달라지면 지난 종목 글이 무작위로 최대 3개 다시 퍼집니다. 영향력과 같은 방향으로 주가에 압력이 생기며 오래된 글은 효과가 약합니다. 잡담과 계정 소식은 재확산 대상에서 제외됩니다.</p>
     <p>라운드마다 행동 게이지를 ${influencePerRound}점 받습니다. 남은 점수는 라운드가 끝나면 소멸합니다. 같은 계정에 같은 방향으로 행동하면 최대 3%p가 보태집니다.</p>
     <p>시작 현금 ${money(startCash)}원. ${totalRounds}라운드 종료 시 현금과 주식 평가액의 합을 비교합니다.</p>
@@ -92,30 +92,43 @@ const profileTabs=['사진첩','블로그','타래','미니홈피','익명 게�
 const owner=index=>view.owners?.[index]||accounts[index].handle;
 const sectorArt=['ndv','amr','sse','sme','nlp','kpp','tlm'];
 const gestureMarks={compliments:'💬',likes:'♥',reposts:'↻',insults:'✕',rumors:'!',reports:'⚑'};
-const influenceTopic=trend=>trend>0?'영향력 호재':'영향력 악재';
+const influenceTopic=trend=>trend>0?'영향력+':'영향력-';
 
 function cySticker(art){
   const tile=((art?.variant??0)+(art?.tone==='downbeat'?1:art?.tone==='idle'?2:0))%4;
   return `<i class="meme-sticker cy-sticker" style="--meme-x:${tile%2*100}%;--meme-y:${Math.floor(tile/2)*100}%"></i>`;
 }
 
+function feedSticker(post){
+  const {account,art}=post;
+  const variant=art?.variant??0;
+  let meme=art?.meme;
+  if(meme===undefined&&account===3){
+    if(variant===2)return cySticker(art);
+    meme=variant===1?1:art?.tone==='downbeat'?0:2;
+  }
+  if(meme===undefined&&account===4)meme=6;
+  if(meme===undefined&&account===5)meme=3+variant;
+  if(meme!==undefined)return `<i class="meme-sticker community-meme" style="--meme-x:${meme%3*50}%;--meme-y:${Math.floor(meme/3)*50}%"></i>`;
+  if(account===2&&post.symbol!==null)return `<i class="meme-sticker" style="--meme-x:${art?.tone==='downbeat'?100:0}%;--meme-y:0%"></i>`;
+  return '';
+}
+
 function postThumbnail(post){
   const stock=stocks[post.symbol],a=post.account,art=post.art;
   if(post.accountTrend){
-    return `<span class="social-thumb influence-tile" data-trend="${post.accountTrend}" aria-hidden="true"><span>${influenceTopic(post.accountTrend)}</span>${a===3?cySticker(art):''}</span>`;
+    return `<span class="social-thumb influence-tile" aria-hidden="true">${feedSticker(post)}</span>`;
   }
   if(!stock){
     return `<span class="social-thumb off-topic-tile" aria-hidden="true" style="--idle-x:${a%4*100/3}%;--idle-y:${a>=4?100:0}%">
-      <span>잡담</span>${a===3?cySticker(art):''}</span>`;
+      <span>잡담</span>${feedSticker(post)}</span>`;
   }
   if(!art)return `<span class="social-thumb avatar-cover" aria-hidden="true"><span>${stock.symbol}</span></span>`;
   const column=art.variant+(art.tone==='downbeat'?3:0);
   const forum=a>=4;
   const themed=`--post-art:url('./art/${forum?'forum-':''}${sectorArt[post.symbol]}.jpg');--art-x:${column*20}%;--art-y:${forum?(a-4)*100:a*100/3}%`;
-  const reaction=a>=2;
-  const memeSide=art.tone==='downbeat'?100:0;
   return `<span class="social-thumb post-photo${forum?' forum-photo':''}" aria-hidden="true" style="${themed}">
-    <span>${stock.symbol}</span>${a===3?cySticker(art):reaction?`<i class="meme-sticker" style="--meme-x:${memeSide}%;--meme-y:${a===5?100:0}%"></i>`:''}
+    <span>${stock.symbol}</span>${feedSticker(post)}
   </span>`;
 }
 
@@ -202,7 +215,8 @@ function social(){
           ${postThumbnail(post)}
           <span class="account"><i class="account-avatar" aria-hidden="true"></i><b>${info.platform}</b><span>${esc(owner(i))} ↗</span></span>
         </button>
-        <div class="social-body">${!post.accountTrend&&i>=4?`<small class="forum-topic">${post.symbol===null?'잡담':post.art?.tone==='upbeat'?'후기':'제보'}</small>`:''}
+        <div class="social-body">${post.accountTrend?`<small class="influence-tag" data-trend="${post.accountTrend}">${influenceTopic(post.accountTrend)}</small>`:
+          i>=4?`<small class="forum-topic">${post.symbol===null?'잡담':post.art?.tone==='upbeat'?'후기':'제보'}</small>`:''}
         <h3>${esc(post.voice||post.title)}</h3><p class="post-caption">${esc(post.caption)}</p>
         ${legacyEvent?`<p class="legacy-account-story"><b>${esc(legacyEvent.title)}</b> ${esc(legacyEvent.caption)}</p>`:''}
         ${reactionSummary(post.reactions)}

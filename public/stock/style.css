@@ -163,16 +163,18 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 }
 .off-topic-tile > span { position:relative }
 .influence-tile { position:relative; align-items:start; overflow:hidden }
-.influence-tile[data-trend="1"] > span { color:#d6ffe9; background:#124331e8 }
-.influence-tile[data-trend="-1"] > span { color:#ffe3ec; background:#57213be8 }
+.influence-tag { display:inline-block; margin-bottom:4px; padding:1px 5px; border-radius:4px; font-size:10px; font-weight:700 }
+.influence-tag[data-trend="1"] { color:#d6ffe9; background:#124331 }
+.influence-tag[data-trend="-1"] { color:#ffe3ec; background:#57213b }
 .meme-sticker {
   position:absolute; bottom:4px; right:5px; width:clamp(32px,10vw,64px); aspect-ratio:1;
   border-radius:8px; border:2px solid #f3e9fc; box-shadow:0 3px 12px #080b1b95;
   background:var(--reaction-art) var(--meme-x) var(--meme-y)/200% 200% no-repeat #221d34;
   transform:rotate(-4deg);
 }
-.forum-photo .meme-sticker { background-image:var(--forum-art) }
 .meme-sticker.cy-sticker { width:clamp(40px,9vw,62px); background-image:url('./cytown-reactions.jpg'); border-color:#ffbceb }
+.meme-sticker.community-meme { background-image:url('./community-memes.jpg'); background-size:300% 300% }
+.influence-tile .community-meme { width:auto; height:87%; right:7%; bottom:7%; transform:rotate(-3deg) }
 .account-avatar {
   display:inline-block; flex:none; width:21px; height:21px; border-radius:50%;
   background:var(--feed-art) var(--sprite-position,0 0)/200% 200% no-repeat #612e60;
@@ -242,6 +244,7 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .profile-entry .social-thumb { width:100%; min-height:80px; aspect-ratio:1; align-self:start }
 .profile-entry .meme-sticker { width:25px; bottom:3px; right:3px; border-width:1px }
 .profile-entry .meme-sticker.cy-sticker { width:38px }
+.profile-entry .influence-tile .community-meme { width:auto }
 .profile-entry .profile-copy { padding:7px 10px }
 .profile-entry h3,.profile-entry p { margin:3px 0 0 }
 .profile-entry summary { color:var(--profile-text); font-size:12px; margin-top:4px }

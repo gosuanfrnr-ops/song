@@ -1,4 +1,4 @@
-import {editorial,neutralEditorial} from './editorial.js';
+import {editorial,neutralEditorial} from './editorial.js?v=community-mood';
 
 export const stocks = [
   {symbol:'NDV', name:'엔디비움', industry:'AI 반도체', price:140_000},
@@ -64,33 +64,46 @@ const accountStories=[
   [
     [17,'공구 리오더 확정 💗','제 별 모양 집게핀 또 열어요. 알림 켜둔 사람들 이번엔 다 가져가!'],
     [12,'릴스 조회수 백만 돌파','집에서 찍은 잠옷 영상이 백만이라니. 오늘부터 이게 제 공식 유니폼입니다.'],
+    [17,'우리집 강아지, 노란 스카프로 탐색 탭 감 🐶','산책 나가자고 저 표정 짓는데 누가 이겨요. 리그램 너무 많이 돼서 댓글창에 강아지 친구들만 가득해요.',7],
+    [14,'봉투에 들어간 우리 고양이 팬 생김 🐱','새 장난감 사줬는데 종이봉투만 씀. 이 표정이 릴스로 퍼져서 다들 다음 편 기다리신대요.',8],
     [-20,'공구 배송 사과문','배송 늦어진 건 제 책임이에요. 취소 원하시는 분은 주문번호랑 같이 DM 주세요.'],
     [-9,'필터 전후 영상이 바뀌었어요','어제 올린 보정 비교 영상 순서가 반대였어요. 영상 내리고 다시 올릴게요.'],
+    [-17,'릴스에 친구 강아지 사진을 쓴 건 제 실수예요','제 반려견처럼 보이게 올렸고 허락도 안 받았어요. 영상 내렸고 광고 게시물도 정리했습니다.'],
   ], [
     [20,'이달의 파워블로그 수상','이웃님들 덕분에 현관에 걸 상패가 생겼습니다. 따봉 하나씩 놓고 갑니다. 👍'],
     [11,'방문자 100만 기념 인사','매일 밤 11시에 와서 공감 눌러주신 분들, 닉네임을 전부 기억하고 있습니다.'],
+    [15,'이웃들 덕에 예약 후기 지도 공유합니다','휴무일이랑 예약 링크까지 정리했습니다. 이웃님들이 알려주신 곳은 다음 글에 반영할게요.'],
     [-18,'협찬 표기 누락 사과드립니다','직접 결제라고 적은 체험기에 제공 내역이 있었습니다. 본문에 정정했습니다.'],
     [-8,'이웃 공개 사진이 뒤바뀌었습니다','나들이 후기 사진을 다른 날 것으로 올렸네요. 확인해 주신 이웃님 감사합니다.'],
+    [-14,'이웃 이벤트 당첨 명단을 다시 뽑겠습니다','제 부계정이 당첨 명단에 들어갔습니다. 테스트로 넣은 계정을 거르지 못했습니다.'],
   ], [
     [16,'정리 타래 대형 계정이 인용함','잠깐만 알림이 안 멈추는데. 원글은 새벽에 졸면서 쓴 거임.'],
     [10,'밈 게시물이 탐라 한 바퀴 돌았다','저 오늘부로 탐라 공용 짤 제공자가 됐습니다. 원본은 맨 아래에.'],
+    [14,'사라진 짤 원본 찾아서 알티 터짐','옛날 계정 백업에서 원출처 찾아 타래로 묶었음. 다들 인용에 자기 최애 짤 놓고 가는 중.'],
     [-18,'정정 타래 올립니다','어제 인용한 캡처는 앞뒤 문장이 잘린 버전이었음. 내 인용도 지우겠음.'],
     [-10,'투표 집계 타래 내림','중복표 빼니까 결과 반대였네. 내가 엑셀한테 졌다.'],
+    [-17,'해명함. 닉 가린 게 원문이 아니었음','인용 한 줄로 사람 몰아간 거 인정합니다. 원문 붙이고 타래 잠글게요.'],
   ], [
-    [19,'이주의 미니홈피로 선정됐어요','방명록이 이렇게 차다니… 방문해 준 일촌들에게 도토리 대신 하트 두고 감♡'],
-    [12,'일촌 천 명째 입장☆','천 번째 일촌이 들어왔어요. 오늘 배경음악은 신청곡으로 바꿈…'],
-    [-16,'일촌 여러분에게 사과합니다','비밀 방명록으로 받은 사진을 앨범에 잘못 올렸어요. 사진은 내렸습니다.'],
-    [-8,'배경음악 신청 이벤트 취소','모아 둔 신청곡 목록이 날아갔어요… 기다린 일촌들에게 미안해요.'],
+    [19,'이주의 미니홈피로 선정됐어요','방명록이 이렇게 차다니… 방문해 준 일촌들에게 도토리 대신 하트 두고 감♡',2],
+    [12,'일촌 천 명째 입장☆','천 번째 일촌이 들어왔어요. 오늘 배경음악은 신청곡으로 바꿈…',2],
+    [16,'눈물 셀카 짤이 스크랩 1000번 됐ㄷr…','눈물 흘리는 건 괜찮은데 원본 사진 무보정이라 일촌만 봐야 함 ㅠ_ㅠ',0],
+    [-16,'일촌 여러분에게 사과합니다','비밀 방명록으로 받은 사진을 앨범에 잘못 올렸어요. 사진은 내렸습니다.',0],
+    [-8,'배경음악 신청 이벤트 취소','모아 둔 신청곡 목록이 날아갔어요… 기다린 일촌들에게 미안해요.',2],
+    [-14,'일촌평 도배했다가 다들 끊고 감','굴다리 형 짤을 일촌평마다 붙였더니 정작 내 방명록만 잠김… 이제 스크랩 도배 안 함 ㅡㅡ',1],
   ], [
-    [17,'일주일 정리글 공지 올라갔어','흩어진 글 찾아볼 수 있게 목차 만들었더니 공지 붙었어. 댓글로 도와준 꾸들 고마워.'],
-    [10,'핫 게시판에 올라간 후기 모음','정리 화면 예쁘다고 해줘서 폰 배경화면 크기도 올려둘게.'],
-    [-19,'후기 글 운영진 정정 공지','댓글에 올라온 후기 일부를 확인 없이 옮겨 적었습니다. 삭제하고 당사자에게 사과했어요.'],
-    [-9,'추천 모음글 정리 다시 할게','원글 링크가 몇 개 빠져서 지적받았어. 목록 닫고 출처부터 다시 달아둘게.'],
+    [17,'애니 입문 가이드 공지 올라갔어','극장판 보러 가는 덬들용으로 보는 순서 올렸는데 공지에 걸렸어. 스포 없는 버전은 맨 위에!'],
+    [13,'최애 아크릴 재판 정리해서 핫 갔어','구판이랑 받침대 호환되는지까지 정리했더니 다들 북마크해 줌 ㅠ 직구 덬들 배송 후기 기다릴게.',6],
+    [11,'랜덤 캔뱃지 교환판 드디어 정리 끝','차애만 세 개 나온 덬들끼리 서로 보내주고 인증까지 다 올라옴. 다음 회차도 공지에 걸어둘게.',6],
+    [-19,'본방 스포 제목에 쓴 거 미안해','자정 지나면 괜찮은 줄 알고 결말을 제목에 박았어. 아직 못 본 덬들 글 내렸어 정말 미안.'],
+    [-15,'애니 굿즈 공구 차액 다시 돌려줄게','합배송 비용 잘못 나눴다는 댓글 봤어. 영수증 다시 올렸고 환불 받으려면 쪽지 부탁해.',6],
+    [-9,'입덕 가이드 출처부터 다시 달게','다른 덬이 만든 움짤이랑 번역 가져오면서 출처를 빼먹었어. 원글 올라올 때까지 내릴게.'],
   ], [
     [18,'념글 3연속 달성했다','다른 유동인 줄 알았다는데 세 개 다 나임. 오늘 저녁 컵라면에 계란 추가한다.'],
-    [11,'갤주가 고정글 박아줌','입문짤 정리글 고정됐다. 다음에 또 묻는 놈 있으면 링크 던져라.'],
-    [-20,'인증글 지운 거 해명함','날짜 옛날 거 맞음. 오늘 찍었다고 올린 건 내 잘못이다. 글 내렸음.'],
+    [13,'대나무집 강아지 짤 원본 찾아왔다','깨진 짤 말고 멀쩡한 파일 찾음. 개추 찍을 시간에 원본부터 저장해라 ㅋㅋ',3],
+    [11,'갤주가 고정글 박아줌','입문짤 정리글 고정됐다. 다음에 또 묻는 놈 있으면 링크 던져라.',4],
+    [-20,'인증글 지운 거 해명함','날짜 옛날 거 맞음. 오늘 찍었다고 올린 건 내 잘못이다. 글 내렸음.',5],
     [-8,'추천 수 집계 정정함','캡처 두 번 세고 선동했네. 원본 표 올린다.'],
+    [-16,'개추 조작 걸렸으니 글 내림','부계로 개추 박은 거 맞음. 근데 박제짤 화질 왜 나보다 좋냐 ㅅㅂ.',4],
   ],
 ];
 const storyWeights=[7,12,15,8,13,16];
@@ -116,9 +129,9 @@ const voices = [
     idle:['˚ 오늘도 미니홈피 ˚','할 일 없ㄷr…','방명록 열어둠','BGM 끄지 마셈. 내 기분이니까'],
   },
   {
-    good:['덬들 이거 후기 봤어?','이거 나만 이제 알았어?','같이 볼 덬 모여봐 ♡'],
-    bad:['이거 혹시 나만 당황함?','나 이 후기 보고 좀 놀랐어','덬들아 원문 보고 얘기하자'],
-    idle:['덬들 뭐해','잡담 하나만 해도 돼?','지나가는 덬들 안녕'],
+    good:['덬들 이거 후기 봤어?','최애 굿즈 언박싱하면서 후기 남김','같이 볼 덬 모여봐 ♡'],
+    bad:['팝업 다녀온 덬들 나만 당황함?','본방 끝나고 후기 쓰는데 아직도 좀 어이없음','덬들아 원문 보고 얘기하자'],
+    idle:['최애가 오늘도 내 통장을 이겼다','스포 없이 한줄 감상만 나눌 덬','랜덤 캔뱃지 차애만 세 개 나옴 ㅠ'],
   },
   {
     good:['실물 인증 박고 간다','구라 같지? 영수증 깠다 ㅋㅋ','이건 인정. 깔 거 찾다가 그냥 씀','개추 박았다. 실사용짤 더 가져와라'],
@@ -164,25 +177,30 @@ function shuffled(items,rng){
 }
 
 function roundDirections(rng){
-  const pickNeutral=rng();
-  const neutral=pickNeutral<.30?0:pickNeutral<.88?1:2;
-  const trade=stocks.length-neutral;
+  const newsIdle=rng()<.117;
+  const roll=rng();
+  // An average of 1.5 alternative posts per six SNS slots preserves at least four stock posts.
+  const alternateCount=roll<.10?0:roll<.40?1:2;
+  const alternate=Array.from({length:alternateCount},()=>{
+    const mood=rng();
+    return mood<.20?0:mood<.60?2:-2;
+  });
+  const trade=stocks.length-alternateCount-Number(newsIdle);
   const positive=Math.floor(trade/2)+(trade%2===1&&rng()<.5?1:0);
-  return shuffled([...Array(positive).fill(1),...Array(trade-positive).fill(-1),...Array(neutral).fill(0)],rng);
+  const stockMoods=shuffled([...Array(positive).fill(1),...Array(trade-positive).fill(-1)],rng);
+  const news=newsIdle?0:stockMoods.pop();
+  return [news,...shuffled([...stockMoods,...alternate],rng)];
 }
 
-function drawAccountPost(game,account,rng){
-  const roll=rng();
-  if(roll<.45)return null;
-  const accountTrend=roll<.725?1:-1;
+function drawAccountPost(game,account,accountTrend,rng){
   const previous=game.history.findLast(report=>report.posts?.some(post=>post.account===account&&post.accountTrend));
   const lastTitle=previous?.posts.find(post=>post.account===account).title;
   const stories=accountStories[account];
   const selected=pick(stories.filter(([weight,title])=>Math.sign(weight)===accountTrend&&title!==lastTitle),rng);
-  const [weight,title,caption]=selected;
+  const [weight,title,caption,meme]=selected;
   const magnitude=Math.min(20,Math.abs(weight)+Math.floor(rng()*7)-3);
   return {account,title,voice:title,caption,symbol:null,direction:0,impact:0,roll:0,artVariant:stories.indexOf(selected)%3,
-    accountTrend,accountDelta:accountTrend*magnitude};
+    accountTrend,accountDelta:accountTrend*magnitude,meme};
 }
 
 function startRound(game, rng) {
@@ -193,8 +211,7 @@ function startRound(game, rng) {
     direction:news.direction,impact:news.impact};
   game.posts = accounts.map((_,i) => {
     const mood=directions[i+1];
-    const accountPost=mood===0?drawAccountPost(game,i,rng):null;
-    if(accountPost)return accountPost;
+    if(Math.abs(mood)===2)return drawAccountPost(game,i,Math.sign(mood),rng);
     const {symbol,body,direction,impact,index}=story(game,symbols[i+1],channels[i],mood,rng);
     const voice = voices[i];
     const heading=i===0&&symbol===0&&index===0?'오늘 데일리룩에 그래픽카드 💅':
@@ -271,10 +288,12 @@ export function marketReaction(influence, strength, rng=Math.random){
   return reactionWeights.reduce((sum,weight)=>sum+(rng()*100<influence?strength*weight:0),0);
 }
 
-const openPost=({symbol,title,account,voice,caption,direction,artVariant,accountTrend})=>({
+const openPost=({symbol,title,account,voice,caption,direction,artVariant,accountTrend,meme})=>({
   symbol,title,account,voice,caption,
   ...(accountTrend?{accountTrend}:{}),
-  ...(Number.isInteger(artVariant)?{art:{tone:direction===0?'idle':direction>0?'upbeat':'downbeat',variant:artVariant}}:{}),
+  ...(Number.isInteger(artVariant)?{art:{tone:direction===0?'idle':direction>0?'upbeat':'downbeat',variant:artVariant,
+    ...(Number.isInteger(meme)?{meme}:{}),
+  }}:{}),
 });
 const snapshotRounds = [3,6,9];
 

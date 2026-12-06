@@ -41,7 +41,9 @@ test('market has independent stocks and credibility can suppress or reverse an u
 });
 
 test('cash, removal of trust orders, independent influence and round budgets are validated',()=>{
-  const rng=()=>.5,game=createMarket(['A','B'],rng);
+  const rng=()=>.5,game=createMarket(['A','B'],()=>.08);
+  game.trusts[0]=51;
+  game.influences=accounts.map(()=>40);
   game.trusts[1]=99;
   assert.throws(()=>step(game,0,'trade',{orders:[8,0,0,0,0,0,0]},rng),/잔액/);
   assert.equal(game.players[0].cash,1_000_000);
@@ -75,7 +77,7 @@ test('platform-specific stories rotate before repeating within a stock and chann
   assert.match(editorial[1].blog[0],/8시간/);
   assert.match(editorial[1].x[0],/장바구니 ㄱ/);
   assert.match(editorial[1].cy[0],/셀카 폴더/);
-  const rng=()=>.4,game=createMarket(['A'],rng);
+  const rng=()=>.08,game=createMarket(['A'],rng);
   const captions=accounts.map(()=>new Set());
   const headlines=new Set();
   for(let i=1;i<=6;i++){
@@ -92,7 +94,8 @@ test('platform-specific stories rotate before repeating within a stock and chann
 test('seven media slots cover distinct stocks and balance sentiment, with unrelated SGJ and SNS posts',()=>{
   const rng=seed(),seen=accounts.map(()=>new Set());
   let idleNews=0,idlePosts=0,goodAccounts=0,badAccounts=0,stockPosts=0;
-  for(let sample=0;sample<250;sample++){
+  const samples=1500;
+  for(let sample=0;sample<samples;sample++){
     const game=createMarket(['A'],rng),stories=[game.broadcast,...game.posts];
     assert.equal(game.posts.length,accounts.length);
     assert.equal(game.accountEvents,undefined);
@@ -102,7 +105,8 @@ test('seven media slots cover distinct stocks and balance sentiment, with unrela
     const subjects=stories.filter(post=>post.symbol!==null).map(post=>post.symbol);
     assert.equal(new Set(subjects).size,subjects.length);
     assert.ok(Math.abs(positive-negative)<=1);
-    assert.ok(neutral.length<=2&&neutral.every(post=>post.impact===0));
+    assert.ok(game.posts.filter(post=>post.symbol===null).length<=2);
+    assert.ok(neutral.every(post=>post.impact===0));
     idleNews+=Number(game.broadcast.symbol===null);
     idlePosts+=game.posts.filter(post=>post.symbol===null&&!post.accountTrend).length;
     goodAccounts+=game.posts.filter(post=>post.accountTrend===1).length;
@@ -117,7 +121,10 @@ test('seven media slots cover distinct stocks and balance sentiment, with unrela
   }
   assert.ok(idleNews>0&&idlePosts>0);
   assert.ok(goodAccounts>0&&badAccounts>0);
-  assert.ok(stockPosts>idlePosts+goodAccounts+badAccounts);
+  const total=samples*accounts.length;
+  for(const [count,rate] of [[stockPosts,.75],[idlePosts,.05],[goodAccounts,.1],[badAccounts,.1]]){
+    assert.ok(Math.abs(count/total-rate)<.02);
+  }
   assert.ok(seen.every(pool=>pool.size===stocks.length));
 });
 
@@ -393,7 +400,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   const canvas={width:960,height:320,getContext:()=>context2d};
   const app={addEventListener(event,handler){handlers[event]=handler},querySelector(selector){return selector==='#price-plot'?canvas:null}};
   const profile={showModal(){this.open=true},addEventListener(_,handler){this.click=handler}};
-  const context=createContext({...market,postReplies,URL,getComputedStyle:()=>({color:'#9ecaff'}),createMarket:names=>createMarket(names,()=>.6),
+  const context=createContext({...market,postReplies,URL,getComputedStyle:()=>({color:'#9ecaff'}),createMarket:names=>createMarket(names,()=>.55),
     location:new URL('https://game.test/stock/?mode=practice'),
     document:{querySelector:selector=>selector==='#market'?app:profile},localStorage:{getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)},
     FormData:class{constructor(fields){this.fields=fields}get(name){return this.fields[name]}},
@@ -405,9 +412,9 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/신뢰도 100%/);
   assert.match(app.innerHTML,/더꾸/);
   assert.match(app.innerHTML,/디쓱갤/);
-  assert.match(app.innerHTML,/cy-sticker/);
+  assert.match(app.innerHTML,/community-meme/);
   assert.match(app.innerHTML,/1,000,000원/);
-  assert.match(app.innerHTML,/영향력 호재/);
+  assert.match(app.innerHTML,/class="influence-tag" data-trend="1">영향력\+<\/small>/);
   assert.doesNotMatch(app.innerHTML,/<h2>계정 소식<\/h2>/);
   assert.match(app.innerHTML,/신고 <b>0<\/b>/);
   assert.match(app.innerHTML,/엔디비움 주가 · 시작 140,000원/);
@@ -441,7 +448,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/공개 시세/);
   assert.match(app.innerHTML,/쿠팡팡 주가 · 시작 65,000원, R1 [\d,]+원/);
   assert.ok(drawn.length>0&&drawn.every(point=>point.every(Number.isFinite)));
-  assert.match(app.innerHTML,/영향력 호재/);
+  assert.match(app.innerHTML,/영향력\+/);
   await click('next');
   assert.match(app.innerHTML,/R2 \/ 12/);
   assert.match(app.innerHTML,/쿠팡팡 주가 · 시작 65,000원, R1 [\d,]+원/);
@@ -462,6 +469,6 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(profile.innerHTML,/디쓱갤 \/ 개미 갤러리/);
   const event=JSON.parse(saved.get('signal-market-practice-v1')).history[0].posts.find(post=>post.accountTrend);
   await click(null,{profile:String(event.account)});
-  assert.match(profile.innerHTML,/R1 · 영향력 호재/);
+  assert.match(profile.innerHTML,/R1 · 영향력\+/);
   assert.ok(profile.innerHTML.includes(event.title));
 });
