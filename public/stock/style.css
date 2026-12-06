@@ -80,6 +80,7 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 14px;
 }
 .broadcast-top strong { color:#0d2c3a; background:#c6f5ee; padding:3px 10px; border-radius:4px; letter-spacing:2px }
+.broadcast-metrics { display:flex; flex-wrap:wrap; justify-content:end; gap:4px }
 .broadcast-top i { font:700 10px/1 system-ui,sans-serif; color:#671b41; vertical-align:middle }
 .broadcast-top span { font-size:12px; color:#dafaf4; background:#113a48; padding:4px 8px; border-radius:4px }
 .broadcast-caption { padding:8px 16px 11px; border-top:2px solid #95f2eb; background:#0d2539ed }
@@ -122,6 +123,9 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .account { display:flex; flex-wrap:wrap; gap:2px 6px; margin:0 0 6px; font-size:11px; color:var(--channel) }
 .account span,.social-body p { color:var(--muted) }
 .social-body p { font-size:12px }
+.feed-metrics { display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-bottom:6px }
+.social-reach { border:1px solid currentColor; border-radius:4px; padding:1px 5px; font-size:11px }
+.social-reach b { font-variant-numeric:tabular-nums }
 .gesture-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px }
 .gesture-grid button { min-height:44px; padding:4px; line-height:1.25; font-size:11px }
 .gesture-grid b { display:inline-block; color:var(--cyan) }

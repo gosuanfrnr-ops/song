@@ -1,7 +1,7 @@
 import {
-  stocks, accounts, gestures, perks, totalRounds, startCash, trustPerRound,
+  stocks, accounts, gestures, perks, totalRounds, startCash, influencePerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=feed-surf';
+} from './engine.js?v=market-influence';
 
 const app=document.querySelector('#market');
 const profile=document.querySelector('#feed-profile');
@@ -33,11 +33,11 @@ function countOptions(){
 
 function primer(){
   return `<div class="rule-note"><details><summary>게임 규칙</summary>
-    <p>뉴스를 보고 종목을 거래합니다. 주문과 신뢰도 거래를 확정한 뒤 행동으로 게시물 계정에 영향을 주세요. 라운드 끝에 종목별 등락률이 발표됩니다.</p>
-    <p>SGJ 보도는 신뢰도 100%입니다. 네 계정은 한 경기 동안 같은 운영자가 쓰며 신뢰도는 비공개입니다. 낮은 신뢰도의 글은 무시되거나 반대 방향으로 시장을 움직일 수 있습니다.</p>
-    <p>라운드마다 신뢰 게이지 +${trustPerRound}점. 남긴 점수는 이월됩니다. 신뢰도가 100%를 넘으면 101%가 1%로 돌아가는 크랙이 발생합니다.</p>
-    <p>거래 턴에 계정 하나를 골라 신뢰도 매수 ${perks.boost.price}원 또는 동결 ${perks.freeze.price}원을 쓸 수 있습니다. 매수는 +${perks.boost.points}%p, 동결은 해당 라운드의 행동과 자연 변동을 막습니다.</p>
-    <p>관심 종목을 서로 공유할 수 있습니다. 여러 참가자가 같은 계정에 같은 방향으로 행동하면 그 방향에 최대 3%p가 보태집니다.</p>
+    <p>뉴스를 보고 매수·매도를 확정한 뒤, 행동 턴에 SNS 계정의 영향력을 조절하세요. 라운드 끝에 종목별 등락률이 발표됩니다.</p>
+    <p>SGJ 보도의 신뢰도는 100%이고, 영향력은 경기마다 5~10%로 정해집니다. 영향력은 소식에 시장이 반응할 확률입니다. 여러 반응을 따로 판정한 뒤 합산합니다.</p>
+    <p>SNS 운영자와 시작 영향력은 경기마다 무작위로 정합니다. 신뢰도는 비공개이며, 낮으면 게시물의 효과가 약해지거나 방향이 뒤집힐 수 있습니다. 신뢰도 101%는 크랙으로 1%가 됩니다.</p>
+    <p>라운드마다 영향력 게이지 +${influencePerRound}점. 남긴 점수는 이월됩니다. 같은 계정에 같은 방향으로 행동하면 최대 3%p가 보태집니다.</p>
+    <p>거래 턴에 신뢰도 매수 ${perks.boost.price}원(+${perks.boost.points}%p) 또는 동결 ${perks.freeze.price}원을 쓸 수 있습니다. 동결된 계정의 신뢰도는 해당 라운드에 고정됩니다.</p>
     <p>시작 현금 ${money(startCash)}원. 10라운드 종료 시 현금과 주식 평가액의 합을 비교합니다.</p>
   </details></div>`;
 }
@@ -76,12 +76,15 @@ function lobby(){
 
 function broadcast(){
   return `<section class="market-broadcast" aria-labelledby="sgj-title">
-    <div class="broadcast-top"><strong id="sgj-title">SGJ <i>LIVE</i></strong><span>신뢰도 100%</span></div>
+    <div class="broadcast-top"><strong id="sgj-title">SGJ <i>LIVE</i></strong>
+      <div class="broadcast-metrics"><span>신뢰도 100%</span><span>영향력 ${view.broadcast.influence}%</span></div>
+    </div>
     <div class="broadcast-caption"><div><small>속보</small><span>SGJ 앵커 · R${view.round}</span></div><h2>${esc(view.broadcast.title)}</h2></div>
   </section>`;
 }
 
 const profileTabs=['사진첩','블로그','타래','미니홈피'];
+const owner=index=>view.owners?.[index]||accounts[index].handle;
 
 function profileEntry(post, round, expanded=false){
   const chest=accounts[post.account], stock=stocks[post.symbol];
@@ -105,7 +108,7 @@ function showProfile(index){
     <strong>${info.platform} / ${profileTabs[index]}</strong><form method="dialog"><button>시장으로 돌아가기</button></form>
   </div><div class="profile-hero">
     <div class="profile-symbol" aria-hidden="true">${info.icon}</div><div>
-      <h2 id="feed-profile-title">${info.handle}</h2><p>${entries.length}개 게시물 · R${entries.at(-1)?.round||view.round}~R${view.round}</p>
+      <h2 id="feed-profile-title">${esc(owner(index))}</h2><p>${entries.length}개 게시물 · R${entries.at(-1)?.round||view.round}~R${view.round}</p>
     </div></div>
     <nav class="profile-tabs" aria-label="계정 둘러보기">${accounts.map((a,i)=>`<button type="button" data-profile="${i}" aria-current="${i===index?'page':'false'}">${a.platform}</button>`).join('')}</nav>
     <div class="profile-archive">${entries.map(({post,round},i)=>profileEntry(post,round,i===0)).join('')}</div>`;
@@ -116,17 +119,18 @@ function showProfile(index){
 function social(){
   const editable=view.phase==='action'&&!view.players[view.own.i].ready;
   const left=view.own.gauge-actionCost(actions);
-  return `<section class="social-section"><div class="section-title"><h2>시장 피드</h2>${view.phase==='action'?`<span class="gauge">남은 신뢰 게이지 <b>${left}점</b></span>`:''}</div>
+  return `<section class="social-section"><div class="section-title"><h2>시장 피드</h2>${view.phase==='action'?`<span class="gauge">남은 영향력 게이지 <b>${left}점</b></span>`:''}</div>
     <div class="social-grid">${view.posts.map((post,i)=>{
       const info=accounts[post.account];
       return `<article class="social-card ${info.color}">
-        <button type="button" data-profile="${i}" class="profile-link" aria-haspopup="dialog" aria-label="${info.platform} ${info.handle} 지난 글 보기">
+        <button type="button" data-profile="${i}" class="profile-link" aria-haspopup="dialog" aria-label="${info.platform} ${esc(owner(i))} 지난 글 보기">
           <span class="social-thumb" aria-hidden="true"><b>${info.icon}</b><span>${stocks[post.symbol].symbol}</span></span>
-          <span class="account"><b>${info.platform}</b><span>${info.handle} ↗</span></span>
+          <span class="account"><b>${info.platform}</b><span>${esc(owner(i))} ↗</span></span>
         </button>
         <div class="social-body"><h3>${esc(post.voice||post.title)}</h3><p class="post-caption">${esc(post.caption)}</p>
-        ${view.frozen[i]?'<span class="frozen">이번 라운드 동결</span>':''}
-        ${editable&&!view.frozen[i]?`<div class="gesture-grid">${gestures.map((g,j)=>button('gesture',
+        <div class="feed-metrics"><span class="social-reach">영향력 <b>${view.influences[i]}%</b></span>
+          ${view.frozen[i]?'<span class="frozen">신뢰도 동결</span>':''}</div>
+        ${editable?`<div class="gesture-grid">${gestures.map((g,j)=>button('gesture',
           `${g.label} <b>${signed(g.points)}%p</b>${actions[i][j]?` <small>×${actions[i][j]}</small>`:''}`,
           `data-i="${i}" data-j="${j}" ${left<Math.abs(g.points)?'disabled':''}`)).join('')}</div>
           ${actions[i].some(Boolean)?button('clear-gesture','이 계정 배분 취소',`data-i="${i}"`,'quiet'):''}`:''}
@@ -181,7 +185,7 @@ function marketTable(){
     ${editing?`<div class="perk-fields">
       <label>유료 행동<select id="perk-kind"><option value="">사용 안 함</option>${Object.entries(perks).map(([name,p])=>
         `<option value="${name}"${kind===name?' selected':''}>${p.label} · ${p.price}원</option>`).join('')}</select></label>
-      ${kind?`<label>대상 계정<select id="perk-account">${accounts.map((a,i)=>`<option value="${i}"${i===account?' selected':''}>${a.handle}</option>`).join('')}</select></label>
+      ${kind?`<label>대상 계정<select id="perk-account">${accounts.map((_,i)=>`<option value="${i}"${i===account?' selected':''}>${esc(owner(i))}</option>`).join('')}</select></label>
         <small>${perks[kind].description}</small>`:''}
     </div><div class="round-control"><span>+ 매수 · − 매도</span>${button('trade','거래 확정','','primary')}</div>`:''}
   </section>`;
@@ -321,7 +325,7 @@ app.addEventListener('click',async event=>{
       if(canOrder(i,d))orders[i]+=d;
       render();
     }else if(act==='gesture'){
-      if(actionCost(actions)+Math.abs(gestures[j].points)<=view.own.gauge&&!view.frozen[i])actions[i][j]++;
+      if(actionCost(actions)+Math.abs(gestures[j].points)<=view.own.gauge)actions[i][j]++;
       render();
     }else if(act==='clear-gesture'){actions[i].fill(0);render()}
     else if(act==='watch')await submit(act,{symbol:view.players[view.own.i].watch===i?null:i});

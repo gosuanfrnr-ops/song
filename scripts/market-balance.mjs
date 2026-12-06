@@ -69,6 +69,7 @@ for(const size of [1,4,10]){
       purchaseCount:rounded(mean(games.map(game=>game.purchases))),
       differenceVsNoPerk:rounded(mean(differences)),
       beatBaselinePercent:rounded(100*mean(differences.map(n=>Number(n>0)))),
+      flatPercent:rounded(100*(1-moves.length/(samples*rounds*stocks.length))),
       nonzeroMedian:percentile(moves,.5),nonzeroP95:percentile(moves,.95),peak:Math.max(...moves),
     };
   }
@@ -79,21 +80,24 @@ function plannedPerk(kind, activeAttack) {
   const rng=()=>.5;
   const game=createMarket(['나','상대 1','상대 2','상대 3'],rng);
   game.trusts[0]=activeAttack?88:54;
+  game.influences[0]=20;
   game.broadcast={symbol:6,direction:1,impact:0};
   game.posts=accounts.map((_,i)=>({symbol:i===0?2:6,account:i,direction:1,impact:i===0?17:0,roll:.4}));
   game.players.forEach((_,i)=>{
     const orders=emptyOrders();
     if(i===0)orders[2]=8;
-    act(game,i,'trade',{orders,perk:i===0&&kind?{kind,account:0}:null},rng);
+    const perk=i===0&&kind?{kind,account:0}:activeAttack&&i>0&&i<3?{kind:'boost',account:0}:null;
+    act(game,i,'trade',{orders,perk},rng);
   });
+  let draw=0;
+  const reactions=()=>{const i=draw++;return i>=14&&i<=16?.1:.5;};
   game.players.forEach((_,i)=>{
     const actions=emptyActions();
-    if(activeAttack&&i>0&&!game.frozen[0])actions[0][1]=5;
-    act(game,i,'influence',{actions},rng);
+    act(game,i,'influence',{actions},reactions);
   });
   return marketView(game,0).own.worth;
 }
 console.log(JSON.stringify({plannedPerks:{
   boostWithConcentratedExposure:plannedPerk('boost',false)-plannedPerk(null,false),
-  freezeAgainstCoordinatedCrack:plannedPerk('freeze',true)-plannedPerk(null,true),
+  freezeAgainstCoordinatedTrustBuys:plannedPerk('freeze',true)-plannedPerk(null,true),
 }}));

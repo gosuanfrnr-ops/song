@@ -1,6 +1,6 @@
 export const stocks = [
   {symbol:'NDV', name:'엔디비움', industry:'AI 반도체', price:140, good:'차세대 AI 칩 수주 확대', bad:'신형 가속기 발열 논란'},
-  {symbol:'MST', name:'마이크로소프톤', industry:'소프트웨어', price:125, good:'기업용 클라우드 계약 체결', bad:'업데이트 오류로 서비스 중단'},
+  {symbol:'AMR', name:'아모르블룸', industry:'뷰티·화장품', price:125, good:'물광 립틴트 첫 물량 품절', bad:'베스트셀러 쿠션 리필 반품 속출'},
   {symbol:'SSE', name:'삼송전자', industry:'전자·가전', price:105, good:'신형 폴더블 사전 주문 흥행', bad:'신형 가전 포장서 벌레 발견 논란'},
   {symbol:'SME', name:'에스엠파이어', industry:'엔터테인먼트', price:80, good:'월드투어 전석 매진', bad:'인기 그룹 공연 취소설'},
   {symbol:'NLP', name:'네잎포털', industry:'검색·콘텐츠', price:95, good:'웹툰 판권 해외 수출', bad:'검색 광고 오류 피해 신고'},
@@ -15,17 +15,29 @@ export const accounts = [
   {platform:'싸이타운', handle:'주주 일기장', icon:'〰', color:'orange'},
 ];
 
+const ownersByPlatform = [
+  [{handle:'@차트언니', signature:'#언니픽'}, {handle:'@언박싱민지', signature:'#뜯자마자후기'},
+    {handle:'@호가랑립밤', signature:'#가방속템'}],
+  [{handle:'따봉이의 장마감노트', signature:'공감 한 번이면 따봉이 신나요.'},
+    {handle:'공부하는 따봉씨', signature:'이웃 공개용으로 저장해 둡니다.'},
+    {handle:'흰콩이의 이웃일기', signature:'스크랩은 자유예요 👍'}],
+  [{handle:'@호가레이더', signature:'인용 ㄱ'}, {handle:'@종가목격자', signature:'출처 아는 사람?'},
+    {handle:'@차트야근중', signature:'새벽까지 타래 엶'}],
+  [{handle:'주주 일기장', signature:'일촌평 ♡'}, {handle:'도토리 모으는 미니미', signature:'도토리 하나만 두고 가여…'},
+    {handle:'종가 보고 우는 방', signature:'˚오늘도 방명록 열어둠˚'}],
+];
+
 export const gestures = [
   {label:'좋아요', points:1}, {label:'리포스트', points:2},
   {label:'악플 달기', points:-1}, {label:'가짜뉴스 퍼뜨리기', points:-2},
 ];
 export const perks = {
   boost:{label:'신뢰도 매수', price:14, points:14, description:'+14%p'},
-  freeze:{label:'신뢰도 동결', price:18, description:'이번 라운드 행동·자연 변동 차단'},
+  freeze:{label:'신뢰도 동결', price:18, description:'이번 라운드 신뢰도 매수·자연 변동 차단'},
 };
 export const totalRounds = 10;
 export const startCash = 1000;
-export const trustPerRound = 10;
+export const influencePerRound = 10;
 const pick = (list, rng) => list[Math.floor(rng()*list.length)];
 const bounded = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const integer = (n, lo, hi) => Number.isInteger(n) && n>=lo && n<=hi;
@@ -81,6 +93,7 @@ function story(symbol, rng, verified) {
 }
 
 function startRound(game, rng) {
+  const {owners}=marketSettings(game);
   const symbols = stocks.map((_,i) => i);
   const headlineStock = pick(symbols,rng);
   game.broadcast = story(headlineStock,rng,true);
@@ -89,11 +102,11 @@ function startRound(game, rng) {
     const item = story(pick(symbols,rng),rng,false);
     const voice = voices[i];
     return {...item,account:i,roll:rng(),voice:pick(item.direction>0?voice.good:voice.bad,rng),
-      caption:pick(voice.caption,rng).replace('%s',stocks[item.symbol].name+' '+item.topic)};
+      caption:pick(voice.caption,rng).replace('%s',stocks[item.symbol].name+' '+item.topic)+' '+owners[i].signature};
   });
   game.frozen = accounts.map(() => false);
   game.players.forEach(player => {
-    player.gauge+=trustPerRound;
+    player.gauge+=influencePerRound;
     player.trade=null;
     player.action=null;
     player.watch=null;
@@ -106,10 +119,23 @@ export function createMarket(names, rng = Math.random) {
   const game = {
     round:1, phase:'trade', prices:stocks.map(stock=>stock.price), history:[],
     trusts:accounts.map(()=>15+Math.floor(rng()*72)),
+    broadcastInfluence:5+Math.floor(rng()*6),
+    influences:accounts.map(()=>12+Math.floor(rng()*17)),
+    owners:ownersByPlatform.map(list=>pick(list,rng)),
     players:names.map(name=>({name,cash:startCash,shares:emptyOrders(),gauge:0})),
   };
   startRound(game,rng);
   return game;
+}
+
+function marketSettings(game){
+  // Sessions created before influence was introduced keep their original account owners.
+  const seed=game.players.map(player=>player.name).join('/').split('').reduce((n,char)=>(n*31+char.charCodeAt(0))>>>0,0);
+  return {
+    broadcastInfluence:game.broadcastInfluence??5+seed%6,
+    influences:game.influences??accounts.map((_,i)=>12+(seed>>>(i*4))%17),
+    owners:game.owners??accounts.map(({handle})=>({handle,signature:''})),
+  };
 }
 
 export function tradeQuote(cash, shares, prices, orders, perk) {
@@ -135,6 +161,12 @@ export function postMove(trust, direction, impact, roll) {
   return direction*impact*(trust/100)**1.35;
 }
 
+const reactionWeights=[.32,.36,.40,.44,.48,.52];
+export function marketReaction(influence, strength, rng=Math.random){
+  // Each audience segment independently acts on the same report.
+  return reactionWeights.reduce((sum,weight)=>sum+(rng()*100<influence?strength*weight:0),0);
+}
+
 const openPost=({symbol,title,account,voice,caption})=>({symbol,title,account,voice,caption});
 
 function socialDelta(votes){
@@ -149,19 +181,23 @@ function socialDelta(votes){
 }
 
 function settle(game, rng) {
+  const settings=marketSettings(game);
   const votes=accounts.map((_,i)=>game.players.map(player=>player.action[i]
     .reduce((sum,count,j)=>sum+count*gestures[j].points,0)));
   game.trusts=game.trusts.map((trust,i)=>{
     const drift=Math.floor(rng()*7)-3;
     const boosts=game.players.filter(p=>p.trade?.kind==='boost'&&p.trade.account===i).length;
     const bought=perks.boost.points*Math.min(2,boosts);
-    return changeTrust(trust,bought+(game.frozen[i]?0:socialDelta(votes[i])+drift));
+    return game.frozen[i]?trust:changeTrust(trust,bought+drift);
   });
+  game.influences=settings.influences.map((influence,i)=>
+    bounded(influence+socialDelta(votes[i])+Math.floor(rng()*7)-3,1,100));
   const moves=stocks.map(()=>0);
   const verified=game.broadcast;
-  moves[verified.symbol]+=verified.direction*verified.impact*.85;
+  moves[verified.symbol]+=marketReaction(settings.broadcastInfluence,verified.direction*verified.impact,rng);
   for(const post of game.posts){
-    moves[post.symbol]+=postMove(game.trusts[post.account],post.direction,post.impact,post.roll);
+    const strength=postMove(game.trusts[post.account],post.direction,post.impact,post.roll);
+    moves[post.symbol]+=marketReaction(game.influences[post.account],strength,rng);
   }
   const before=game.prices;
   game.prices=before.map((price,i)=>bounded(Math.round(price*(1+moves[i]/100)),
@@ -191,8 +227,7 @@ export function marketAction(game, index, input, rng = Math.random) {
     require(Array.isArray(actions)&&actions.length===accounts.length&&actions.every(row=>
       Array.isArray(row)&&row.length===gestures.length&&row.every(n=>integer(n,0,100))), '신뢰도 배분을 확인하세요.');
     const spent=actionCost(actions);
-    require(spent<=player.gauge,'신뢰 게이지가 부족합니다.');
-    require(actions.every((row,i)=>!game.frozen[i]||row.every(n=>n===0)),'동결된 계정에는 배분할 수 없습니다.');
+    require(spent<=player.gauge,'영향력 게이지가 부족합니다.');
     player.gauge-=spent;
     player.action=clone(actions);
     if(game.players.every(p=>p.action))settle(game,rng);
@@ -209,11 +244,14 @@ function worth(player,prices){
 
 export function marketView(game,index){
   const player=game.players[index];
+  const settings=marketSettings(game);
   const publicStory=({symbol,title})=>({symbol,title});
   return {
     round:game.round,phase:game.phase,prices:[...game.prices],history:clone(game.history),
-    broadcast:publicStory(game.broadcast),
+    broadcast:{...publicStory(game.broadcast),influence:settings.broadcastInfluence},
     posts:game.posts.map(openPost),
+    influences:[...settings.influences],
+    owners:settings.owners.map(owner=>owner.handle),
     frozen:[...game.frozen],
     players:game.players.map((p,i)=>({name:p.name,i,watch:p.watch??null,ready:game.phase==='trade'?Boolean(p.trade):Boolean(p.action)})),
     own:player?{i:index,cash:player.cash,shares:[...player.shares],gauge:player.gauge,worth:worth(player,game.prices)}:null,
@@ -241,10 +279,9 @@ export function playBots(game,rng=Math.random){
       marketAction(game,i,{...meta,action:'trade',orders,perk:null},rng);
     }else if(phase==='action'&&!player.action){
       const actions=emptyActions();
-      const open=accounts.flatMap((_,j)=>game.frozen[j]?[]:[j]);
-      const held=game.posts.filter(post=>open.includes(post.account)&&player.shares[post.symbol]>0);
+      const held=game.posts.filter(post=>player.shares[post.symbol]>0);
       const desired=held.length?pick(held,rng):null;
-      if(open.length&&player.gauge>=2)actions[desired?.account??pick(open,rng)][desired?.direction===-1?2:0]=Math.floor(player.gauge*(.25+rng()*.48));
+      if(player.gauge>=2)actions[desired?.account??Math.floor(rng()*accounts.length)][desired?.direction===-1?2:0]=Math.floor(player.gauge*(.25+rng()*.48));
       marketAction(game,i,{...meta,action:'influence',actions},rng);
     }
   }
