@@ -57,6 +57,28 @@
 .turn-point-hidden b { color: #d5cdfb; }
 .turn-point-picked { border-color: #f4d994; outline: 2px solid #f4d994; z-index: 1; }
 .turn-point-picked b { color: #f4d994; }
+.turn-point-revealed { border-color: #cbb5ff; background: #302243; }
+.turn-point-revealed:not(.turn-point-picked) b { color: #ebddff; }
+.turn-settled-board { max-width: 800px; margin-inline: auto; }
+.turn-settled-board p { margin: 5px 0; }
+.turn-secret-reveal { color: #e4d1ff; }
+
+.turn-inventory { margin: 12px 0; }
+.turn-mandatory {
+  display: flex; flex-wrap: wrap; column-gap: 8px; row-gap: 2px;
+  padding: 8px; margin: 0; border-radius: 6px; background: #28281d; color: #f4dfa4;
+}
+.turn-stock { margin: 6px 0 0; }
+.turn-stock summary { padding: 6px 0; }
+.turn-stock ul {
+  padding: 0; margin: 0; list-style: none;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px;
+}
+.turn-stock li {
+  display: flex; justify-content: space-between; gap: 4px;
+  padding: 5px 6px; border: 1px solid var(--line); border-radius: 5px; font-size: 12px;
+}
+.turn-stock li b { white-space: nowrap; }
 
 .round-report { max-width: 800px; margin: 0 auto 14px; }
 .round-report h2 { margin-bottom: 8px; }

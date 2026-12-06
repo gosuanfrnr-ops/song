@@ -6,6 +6,11 @@ const go=(r,k,action,p={})=>apply(r,k,{round:r.game.round,phase:r.phase,action,.
 function complete(r,key,i,types){let cards=types.map(t=>{let c={t};if(t==='spy'){let id=crypto.randomUUID();go(r,key,'spy',{team:i,id,r:r.game.round-1,target:'vest'});return {t,id}}if(['reverse','vest','secret','counter','swap'].includes(t))c.z=0;if(t==='swap')c.to=1;if(t==='counter')c.target='positive';if(t==='bounty'){c.mods=Z();c.mods[2]=2;c.mods[3]=-1}if(['positive','negative'].includes(t)){c.bets=Z();c.bets[0]=Math.min(5,r.game.teams[i][t==='negative'?'neg':'pos'])}return c});return cards}
 for(const mode of ['multi','gm'])for(const total of [1,2,3,4,5])test(`${mode} ${total} rounds`,()=>{
  let {r,k,a,b}=make(mode,1,total);go(r,k,'start');for(let round=1;round<=total;round++){
+  if(round===5){
+   assert.equal(view(r,a).own.stock.reduce((sum,n)=>sum+n,0),3);
+   assert.deepEqual(view(r,a).own.mandatory,view(r,a).own.stock);
+   assert.equal(view(r,null).own,undefined);
+  }
   go(r,a,'shot',{z:0});assert.equal(view(r,b).own.choice,null);assert.equal(view(r,null).board.length,10);go(r,b,'shot',{z:1});
   const cards=[a,b].map((key,i)=>{let combos=feasible(remaining(r.game,i),[],round,total);assert.ok(combos.length);return complete(r,key,i,combos[0].map(c=>c.t))});
   const grant=Z();if(round<total){grant[0]=1;grant[1]=-2}go(r,a,'plan',{cards:cards[0],grant});assert.equal(view(r,b).own.plans,null);assert.equal(view(r,null).own,undefined);go(r,b,'plan',{cards:cards[1],grant});assert.equal(r.phase,'result');assert.equal(view(r,null).board,null);assert.equal(view(r,null).final,undefined);let publicData=view(r,null);assert.deepEqual(Object.keys(publicData.history.at(-1)),['round','received']);assert.equal(view(r,b).own.result.row.publicReceived,publicData.history.at(-1).received[1]);for(const row of r.game.history.at(-1).rows){assert.equal(row.publicReceived,row.shotPos+row.shotNeg+(row.mode==='positive'?2*row.win:0));if(row.mode==='negative')assert.equal(row.end.pos+row.end.neg,row.start.pos+row.start.neg+row.shotPos+row.shotNeg)}

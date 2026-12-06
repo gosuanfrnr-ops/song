@@ -38,6 +38,8 @@ for (const count of [2, 3, 4]) {
       assert.equal(game.run('s.teams.length'), count);
       assert.equal(game.run('s.round'), round);
       assert.equal(game.run('s.plans[0]'), null);
+      assert.match(game.app.innerHTML, /이번 라운드 필수 카드/);
+      if (round === 5) assert.doesNotMatch(game.app.innerHTML, /필수 카드<\/b><span>없음/);
       assert.equal(game.run('s.plans.slice(1).every((plan,k)=>!validate(s,k+1,plan))'), true);
       game.run(`const auto${round}=decideBot(botView(s,0),'easy');priv.d=auto${round}.choice`);
       game.click('submitChoice');
@@ -48,6 +50,7 @@ for (const count of [2, 3, 4]) {
       assert.equal(game.run('s.history.at(-1).rows.length'), count);
       assert.equal((game.app.innerHTML.match(/class="round-report-team"/g) ?? []).length, count);
       assert.match(game.app.innerHTML, /data-act="round-history"/);
+      assert.match(game.app.innerHTML, /정산 과녁판/);
       assert.equal(game.run('roundRecords().at(-1).own.cards.length'), 3);
       assert.doesNotMatch(game.app.innerHTML, /전체 작전 복기|작전 오류/);
       if (round === 1) {
@@ -90,11 +93,11 @@ test('loaded solo aim shows two lines and the signed chip conversion for one tar
     priv={i:0,d:{z:0,grant:Z()}};render();
   `);
   assert.equal((game.app.innerHTML.match(/class="turn-aim-line"/g) ?? []).length, 2);
-  assert.match(game.app.innerHTML, /\+5 × 2 = \+10 · 크랙 없음 · 양수 10개 \/ 음수 0개/);
+  assert.match(game.app.innerHTML, /\+5 × 2발 = \+10 · 크랙 없음 · 양수 10개 \/ 음수 0개/);
   game.run('priv.d.z=1;render()');
-  assert.match(game.app.innerHTML, /\+8 × 2 = \+16 · 크랙 6개 전환 · 양수 10개 \/ 음수 6개/);
+  assert.match(game.app.innerHTML, /\+8 × 2발 = \+16 · 크랙 6개 전환 · 양수 10개 \/ 음수 6개/);
   game.run('priv.d.z=2;render()');
-  assert.match(game.app.innerHTML, /-8 × 2 = -16 · 크랙 6개 전환 · 양수 6개 \/ 음수 10개/);
+  assert.match(game.app.innerHTML, /-8 × 2발 = -16 · 크랙 6개 전환 · 양수 6개 \/ 음수 10개/);
   game.run('priv.d.z=3;render()');
   assert.match(game.app.innerHTML, /시크릿 구역이라 합계와 크랙 여부를 알 수 없습니다/);
 });

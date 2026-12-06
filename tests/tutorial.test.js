@@ -13,6 +13,7 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   });
   const app = {
     ...uiElement(),
+    controls: [],
     openings: [],
     set innerHTML(markup) {
       this.markup = markup;
@@ -76,6 +77,8 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.doesNotMatch(app.markup, /<img/);
   assert.doesNotMatch(app.markup, /TOP VIEW|붕어빵|scene-hint/);
   assert.match(app.markup, /class="zonegrid"/);
+  assert.match(app.markup, /이번 라운드 필수 카드/);
+  assert.match(app.markup, /남은 카드 15장/);
   assert.match(dialog.innerHTML, /격발 위치 선택/);
 
   function tab(tab) {
@@ -109,6 +112,7 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.match(app.markup, /RED · 비밀 작전/);
   assert.doesNotMatch(app.markup, /class="op-card-art"/);
   await click('card-category', {group: 'action'});
+  assert.match(app.markup, /op-card-sequence">발동 4</);
   assert.equal((app.markup.match(/class="op-card-art"/g) ?? []).length, 4);
   assert.doesNotMatch(app.markup, /data-type="positive"/);
   assert.match(app.markup, /data-board-peek aria-expanded="false"/);
@@ -124,12 +128,14 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.equal(app.openings.length, 2);
   await click('card-effect-done');
   await click('card-category', {group: 'bet'});
+  assert.match(app.markup, /op-card-sequence">발동 2→9</);
   await click('card', {t: 'positive'});
   assert.equal(app.openings.length, 3);
   for (let i = 0; i < 2; i++) await click('alloc', {kind: 'bets', z: '6', d: '1'});
   await click('card-effect-done');
   await click('card-category', {group: 'prep'});
-  assert.match(app.markup, /같은 구역 현상금 ×2 · 합계에 크랙 1회/);
+  assert.match(app.markup, /같은 구역 2발 · 두 발의 격발 점수를 합산한 뒤 크랙 1회/);
+  assert.match(app.markup, /op-card-sequence">발동 10</);
   assert.match(app.markup, /상대가 이전 라운드 중 하나에 어떤 작전카드를 냈는지 조회\. 즉시확인\./);
   await click('card', {t: 'reload'});
   assert.match(app.markup, /id="turn-title"[^>]*>작전 카드 확인/);
@@ -152,6 +158,7 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.deepEqual([...publicReport.matchAll(/<dd><strong>(\d+)<\/strong>/g)].map(match => Number(match[1])), [17, 3]);
   assert.doesNotMatch(publicReport, /순점수|최종 보유|격발 구역|현상금 배분|양수|음수/);
   assert.match(app.markup, /우리 팀 비밀 정산/);
+  assert.match(app.markup, /정산 과녁판/);
   assert.match(app.markup, /사격 양수칩 \/ 음수칩<\/td><td>10 \/ 3/);
   assert.match(dialog.innerHTML, /최종 양수 17개, 음수 8개/);
   assert.match(dialog.innerHTML, /공개 획득 칩 17개/);

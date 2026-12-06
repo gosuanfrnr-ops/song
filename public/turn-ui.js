@@ -35,7 +35,7 @@
     }).join('');
   }
 
-  function board(values, selected, aimShots = 0) {
+  function board(values, selected, aimShots = 0, revealed = []) {
     const points = values.map((value, zone) => {
       const angle = (zone + .5) * Math.PI / 10;
       return {value, x: Number((50 - 43 * Math.cos(angle)).toFixed(2)), y: Number((92 - 72 * Math.sin(angle)).toFixed(2))};
@@ -46,7 +46,7 @@
       ${target && aimShots ? aimLines(target.x, target.y, aimShots) : ''}
       <ol role="list">${points.map(({value, x, y}, zone) => {
         const picked = zone === selected;
-        return `<li class="turn-point${picked ? ' turn-point-picked' : ''}${value === null ? ' turn-point-hidden' : value < 0 ? ' turn-point-negative' : ''}"
+        return `<li class="turn-point${picked ? ' turn-point-picked' : ''}${value === null ? ' turn-point-hidden' : value < 0 ? ' turn-point-negative' : ''}${revealed.includes(zone) ? ' turn-point-revealed' : ''}"
           style="--x:${x}%;--y:${y}%">
           <small>${zone + 1}번</small><b>${bountyText(value)}</b>
         </li>`;
@@ -54,17 +54,42 @@
     </figure>`;
   }
 
+  function settledBoard({actual, startDisplay, shielded}, shot) {
+    const revealed = startDisplay.flatMap((value, zone) => value === null ? [zone] : []);
+    return `<section class="panel turn-settled-board" aria-label="정산 과녁판">
+      <h2>정산 과녁판</h2>
+      ${board(actual, shot, 0, revealed)}
+      ${Number.isInteger(shot) ? `<p>내 격발 ${shot + 1}번</p>` : ''}
+      ${revealed.length ? `<p class="turn-secret-reveal"><b>시크릿 공개</b> · ${revealed.map(zone => `${zone + 1}번 ${signed(actual[zone])}`).join(' / ')}</p>` : ''}
+      ${shielded.length ? `<p>방탄 구역 · ${shielded.map(zone => `${zone + 1}번`).join(', ')} 사격 0점</p>` : ''}
+      <small>이번 라운드 격발에 적용된 현상금</small>
+    </section>`;
+  }
+
+  function inventory(cards, expanded = false) {
+    const required = cards.filter(card => card.required > 0);
+    return `<section class="turn-inventory">
+      <p class="turn-mandatory"><b>이번 라운드 필수 카드</b><span>${required.length ?
+        required.map(card => `${escape(card.name)} ${card.required}장`).join(' · ') : '없음'}</span></p>
+      <details class="turn-stock"${expanded ? ' open' : ''}>
+        <summary>남은 카드 ${cards.reduce((sum, card) => sum + card.count, 0)}장</summary>
+        <ul>${cards.filter(card => card.count > 0).map(card =>
+          `<li><span>${escape(card.name)}</span><b>${card.count}장</b></li>`).join('')}</ul>
+      </details>
+    </section>`;
+  }
+
   function reloadPreview(values, selected, shots) {
     if (shots !== 2) return '';
     const value = values[selected];
-    let text = '같은 구역 현상금 ×2 · 공개 현상금이 +6 이상 또는 −6 이하이면 크랙';
+    let text = '같은 구역에 2발 · 격발 점수 합계의 절댓값이 10점을 넘으면 크랙';
     if (value === null) text = `${selected + 1}번 · 시크릿 구역이라 합계와 크랙 여부를 알 수 없습니다.`;
     if (Number.isInteger(value)) {
       const total = value * 2;
       const excess = Math.max(0, Math.abs(total) - 10);
       const kept = Math.abs(total) - excess;
       const [pos, neg] = total < 0 ? [excess, kept] : [kept, excess];
-      text = `${selected + 1}번 · ${signed(value)} × 2 = ${signed(total)} · ${excess ? `크랙 ${excess}개 전환` : '크랙 없음'} · 양수 ${pos}개 / 음수 ${neg}개`;
+      text = `${selected + 1}번 · 격발 점수 ${signed(value)} × 2발 = ${signed(total)} · ${excess ? `크랙 ${excess}개 전환` : '크랙 없음'} · 양수 ${pos}개 / 음수 ${neg}개`;
     }
     return `<p class="turn-reload-preview" aria-live="polite">${text}<small>공개 현상금 기준 · 작전 효과 적용 전</small></p>`;
   }
@@ -274,5 +299,5 @@
     globalThis.addEventListener?.('blur', hide);
   }
 
-  globalThis.Target180Turn = {board, reloadPreview, grantDesk, publicReport, categories, cardPage, dialog, show, enableBoardPeek, historyButton, roundHistory};
+  globalThis.Target180Turn = {board, settledBoard, inventory, reloadPreview, grantDesk, publicReport, categories, cardPage, dialog, show, enableBoardPeek, historyButton, roundHistory};
 })();

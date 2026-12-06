@@ -7,7 +7,7 @@
   const art = {
     spy: ['◉', '상대가 이전 라운드 중 하나에 어떤 작전카드를 냈는지 조회. 즉시확인.'],
     secret: ['?', '다음 라운드에 한 구역의 현상금을 숨김'],
-    reload: ['×2', '다음 라운드에 같은 구역 현상금 ×2 · 합계에 크랙 1회'],
+    reload: ['Ⅱ', '다음 라운드 같은 구역 2발 · 두 발의 격발 점수를 합산한 뒤 크랙 1회'],
     positive: ['+', '적중한 양수칩을 2배로 지급'],
     negative: ['−', '적중한 음수칩을 양수칩으로 교환'],
     counter: ['⊘', '종류와 구역이 일치하는 상대 카드 1장 무효'],
@@ -19,12 +19,13 @@
 
   const groupFor = type => Object.keys(groups).find(key => groups[key].types.includes(type));
 
-  function face(type, title, copy, chosen) {
+  function face(type, title, copy, chosen, sequence) {
     const group = groupFor(type);
     const [symbol, description] = art[type];
     return `<span class="op-card-turn" data-group="${group}">
       <span class="op-card-front">
         <span class="op-card-meta">${groups[group].label}<span>${chosen ? '선택됨' : copy}</span></span>
+        <span class="op-card-sequence">발동 ${sequence}</span>
         <span class="op-card-art" data-type="${type}" aria-hidden="true">${symbol}</span>
         <strong>${title}</strong><span class="op-card-desc">${description}</span>
       </span>

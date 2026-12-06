@@ -1,5 +1,5 @@
-import {CARDS, SEQ, TYPES, Z, advance, bulletCount, display, feasible, fresh, mandatory, net, remaining, settle, validate, validChoice} from '../engine.js';
-import {cardCatalog, guideSteps, rules} from './lessons.js';
+import {CARDS, SEQ, Z, advance, bulletCount, display, feasible, fresh, mandatory, net, remaining, settle, validate, validChoice} from '../engine.js?v=settlement-board';
+import {cardCatalog, guideSteps, rules} from './lessons.js?v=settlement-board';
 
 const ownZone = 3, rivalZone = 6, hiddenZone = 8;
 const exampleBoard = [1, 2, 1, 4, 2, 1, 3, 2, 1, 3];
@@ -23,10 +23,10 @@ export function createPractice() {
       history: reports.map(h => ({round: h.round, received: h.rows.map(row => row.publicReceived)})),
       own: {
         i: 0, chips: teams[0], score: net(teams[0]), ammo: bulletCount(game, 0),
-        stock, mandatory: currentCards ? mandatory(stock, [], round, total) : TYPES.map(() => 0),
+        stock, mandatory: mandatory(stock, [], round, total),
         combos: currentCards ? feasible(stock, [], round, total).map(combo => combo.map(card => card.t)) : [],
         choice: choices[0], submitted: Boolean(game.plans[0]), draft: null, locked: [],
-        plans: game.plans[0], history: ownHistory, result: phase === 'result' ? ownHistory.at(-1) : null,
+        plans: game.plans[0], history: ownHistory, result: phase === 'result' ? {...ownHistory.at(-1), board: report} : null,
       },
     };
   }

@@ -174,6 +174,15 @@ for (const size of [2, 3, 4]) {
       for (const player of players) {
         await player.refresh();
         assert.match(player.app.innerHTML, /내 비밀 정산/);
+        assert.match(player.app.innerHTML, /정산 과녁판/);
+        if (round === 2) {
+          assert.match(player.app.innerHTML, /시크릿 공개<\/b> · 9번 [+-]?\d+/);
+          assert.match(player.app.innerHTML, /turn-point-revealed/);
+          const ownResult = (await state(credentials[players.indexOf(player)])).own.result;
+          assert.equal(ownResult.board.startDisplay[8], null);
+          assert.ok(Number.isInteger(ownResult.board.actual[8]));
+          assert.equal(ownResult.board.next, undefined);
+        }
         assert.equal((player.app.innerHTML.match(/class="round-report-team"/g) ?? []).length, size);
         await player.click('next');
       }

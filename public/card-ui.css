@@ -38,7 +38,18 @@
   background: var(--card-fill);
 }
 
-.op-card-front { grid-template-rows: auto auto auto 1fr; gap: 6px; }
+.op-card-front { grid-template-rows: auto auto auto auto 1fr; gap: 6px; }
+.op-card-sequence {
+  justify-self: start;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--card-color);
+  background: #101820dc;
+  font-size: 12px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
 .op-card-meta { display: flex; justify-content: space-between; gap: 4px; color: var(--card-color); font-size: 11px; }
 .op-card-art {
   display: grid;
