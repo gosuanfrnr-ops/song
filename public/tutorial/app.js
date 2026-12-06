@@ -60,7 +60,7 @@ export function createPractice() {
   return {view, apply, get report() { return report; }};
 }
 
-export function currentGuide(view, selected, draft, panel, group) {
+export function currentGuide(view, selected, draft, panel, group, grantZone) {
   if (view.round === 2) return 'complete';
   if (view.phase === 'choice') return selected === ownZone ? 'shot' : 'aim';
   if (view.phase === 'result') return 'result';
@@ -75,9 +75,11 @@ export function currentGuide(view, selected, draft, panel, group) {
     if (panel === 'effect') return 'finishEffect';
     return panel === 'group' && group === 'prep' ? 'reload' : 'prepGroup';
   }
-  if (panel === 'grant') return draft.grant[ownZone] === -1 ? 'finishGrant' : 'grant';
-  if (draft.grant[ownZone] !== -1) return panel === 'review' ? 'openGrant' : 'openReview';
-  return panel === 'review' ? 'plan' : 'openReview';
+  if (panel === 'grant') {
+    if (grantZone !== ownZone) return 'grantZone';
+    return draft.grant[ownZone] === -1 ? 'finishGrant' : 'grant';
+  }
+  return panel === 'review' ? 'openGrant' : 'openReview';
 }
 
 export function createTutorial(dialog, help) {
@@ -103,8 +105,8 @@ export function createTutorial(dialog, help) {
     dialog.querySelector('#lesson-title').focus();
   }
 
-  function guide(root, view, selected, draft, panel, group) {
-    const nextStep = currentGuide(view, selected, draft, panel, group);
+  function guide(root, view, selected, draft, panel, group, grantZone) {
+    const nextStep = currentGuide(view, selected, draft, panel, group, grantZone);
     const {selector, review: reviewSelector} = guideSteps[nextStep];
     target = selector ? (panel ? root.querySelector(`.turn-dialog ${selector}`) : null) ?? root.querySelector(selector) : null;
     review = reviewSelector ? root.querySelector(reviewSelector) : null;

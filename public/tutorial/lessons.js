@@ -60,20 +60,20 @@ export const guideSteps = {
     body: '<p><b>제출 검토</b>를 눌러 선택한 카드와 배분을 확인하세요.</p>',
   },
   openGrant: {
-    title: '카드 3장 확인', selector: 'button[data-act="open-grant"]',
-    body: '<p>세 번째 카드를 선택해서 제출 팝업이 열렸습니다. <b>현상금 배분 수정</b>을 눌러 다음 라운드 배분도 설정하세요.</p>',
+    title: '작전에서 현상금 배분으로', selector: 'button[data-act="plan"]',
+    body: '<p>카드 3장을 확인한 뒤 <b>다음 · 현상금 배분</b>을 누르세요. 배분은 카드 선택을 마친 뒤 별도 화면에서 진행합니다.</p>',
+  },
+  grantZone: {
+    title: '배분할 구역 선택', selector: 'button[data-act="grant-zone"][data-z="3"]',
+    body: '<p>책상 위 숫자는 공용 보드의 10개 구역입니다. 다음 라운드에 현상금을 조절할 <b>4번 구역</b>을 먼저 누르세요.</p>',
   },
   grant: {
-    title: '다음 라운드 현상금 배분', selector: 'button[data-kind="grant"][data-z="3"][data-d="-1"]',
-    body: '<p>카드 3장과 별도로, 다음 라운드에 적용할 현상금을 무료로 배분할 수 있습니다. <b>4번의 − 버튼을 한 번</b> 눌러 −1점을 지정하세요.</p><p>양수·음수를 섞어 절댓값 합계 0~3점까지 가능합니다. 이번 사격에는 영향을 주지 않으며 최종 라운드에는 배분할 수 없습니다.</p>',
+    title: '다음 라운드 현상금 배분', selector: 'button[data-act="grant-adjust"][data-d="-1"]',
+    body: '<p>4번을 선택한 상태에서 <b>− 버튼을 한 번</b> 눌러 −1점을 지정하세요.</p><p>양수·음수를 섞어 절댓값 합계 0~3점까지 가능합니다. 이번 사격에는 영향을 주지 않으며 최종 라운드에는 배분할 수 없습니다.</p>',
   },
   finishGrant: {
-    title: '현상금 배분 완료', selector: 'button[data-act="grant-done"]',
-    body: '<p><b>설정 완료</b>를 누르면 제출 팝업으로 돌아갑니다.</p>',
-  },
-  plan: {
-    title: '작전 및 배분 확정', selector: 'button[data-act="plan"]',
-    body: '<p>현상금 조작 +3, 7번 양수칩 2개, 장전, 다음 라운드 4번 −1이 준비됐습니다. <b>제출</b>을 누르세요.</p><p>양 팀이 확정하면 카드를 정해진 순서대로 적용하고 사격과 베팅을 정산합니다.</p>',
+    title: '배분 및 작전 확정', selector: 'button[data-act="grant-submit"]',
+    body: '<p>다음 라운드 4번에 −1점이 배분됐습니다. <b>배분 및 작전 확정</b>을 누르면 고른 카드와 배분을 함께 제출합니다.</p><p>양 팀이 확정하면 사격과 베팅을 정산합니다.</p>',
   },
   result: {
     title: '라운드 정산 읽는 법', selector: 'button[data-act="next"]', review: '[data-match-report]',

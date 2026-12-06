@@ -42,7 +42,70 @@
 .turn-point-hidden b { color: #d5cdfb; }
 .turn-point-picked { border-color: #f4d994; outline: 2px solid #f4d994; z-index: 1; }
 .turn-point-picked b { color: #f4d994; }
-.turn-board-angle { position: absolute; bottom: 10%; left: 50%; transform: translateX(-50%); color: #c6d8db; font-weight: 750; letter-spacing: 1px; }
+
+.grant-turn {
+  max-width: 490px;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #927453;
+  border-radius: 14px;
+  background: #191817;
+  color: #fff3dc;
+}
+
+.grant-header { padding: 12px 14px 8px; }
+.grant-header h2, .grant-header p { margin: 0; }
+.grant-header p { color: #d4c1a8; font-size: 13px; }
+.grant-desk {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background: linear-gradient(180deg, transparent 44%, #13110f35 82%, #191817), url('./turn-art/grant.png') center top / cover;
+}
+
+.grant-arc {
+  position: absolute;
+  inset: 53% 7% 13%;
+  border: 1px solid #e9bd7777;
+  border-top: 0;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  pointer-events: none;
+}
+
+.grant-desk button.grant-token {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-content: center;
+  width: clamp(32px, 9.8vw, 46px);
+  min-height: clamp(36px, 10vw, 46px);
+  padding: 2px;
+  border: 1px solid #ccaa75;
+  border-radius: 50%;
+  background: #24201bef;
+  color: #ffead0;
+  text-align: center;
+  line-height: 1;
+}
+
+.grant-token b { font-size: 17px; }
+.grant-token small { margin-top: 2px; color: inherit; font-size: 11px; }
+.grant-desk button.grant-token[aria-pressed="true"] {
+  z-index: 1;
+  outline: 2px solid #f5cf87;
+  outline-offset: 2px;
+  background: #f5cf87;
+  color: #241b10;
+}
+
+.grant-controls { padding: 0 12px 12px; }
+.grant-totals { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin-bottom: 7px; }
+.grant-totals small { color: #d4c1a8; }
+.grant-adjustments, .grant-footer { display: grid; gap: 6px; margin-top: 6px; }
+.grant-adjustments { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.grant-footer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grant-controls button { min-height: 44px; padding-inline: 5px; }
 
 .turn-categories { display: grid; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .turn-categories button { min-width: 0; padding-inline: 5px; background: #14212bb0; color: #edf1f3; }
@@ -95,7 +158,6 @@ body:has(.turn-dialog[open]) { overflow: hidden; }
     opacity: 1;
   }
 
-  .turn-board-angle { padding: 2px 7px; border-radius: 5px; background: #101a20b8; }
   .turn-dialog[data-group] {
     background-image: linear-gradient(180deg, #10192224, #10192239 42%, #1019229c), var(--turn-art);
     background-position: center 24%;
