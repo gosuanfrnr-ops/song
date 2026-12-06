@@ -28,7 +28,10 @@ function home() {
 
   app.innerHTML = `
     <h1 class="home-hero">
-      <img src="/main-hero.png" width="1672" height="941" alt="TARGET 180°" fetchpriority="high">
+      <picture>
+        <source media="(min-width: 681px), (pointer: fine)" srcset="/turn-art/desktop/home.png" width="1672" height="941">
+        <img src="/main-hero.png" width="1672" height="941" alt="TARGET 180°" fetchpriority="high">
+      </picture>
     </h1>
     <nav class="home-menu" aria-label="게임 메뉴">
       ${cards.map(({url, title, detail, featured, tutorial}) => `
@@ -153,7 +156,7 @@ function cardsUI(o){if(!o)return '<div class="panel">양 팀 비밀 작전 진�
   <div class="row">${btn('draft','팀원에게 초안 공유')}
     ${btn('card-review','제출 검토',d.cards.length!==3?'disabled':'','primary')}
   </div>${onlineTurnPopup(o,d)}`:`<h3>남은 카드</h3><p>${TYPES.map((t,k)=>o.stock[k]?`${name(t)} ${o.stock[k]}장`:'').filter(Boolean).join(' · ')}</p><h3>팀 작전 ${o.submitted?'확정':'초안'}</h3>${selectedCards?.map(c=>`<p>${esc(cardLine(c))}</p>`).join('')||'<p>아직 공유된 초안 없음</p>'}`}</div>`}
-function publicReport(){let h=state.history.at(-1);return h?`<div class="panel center"><div class="eyebrow" data-match-report tabindex="-1">ROUND ${h.round} / PUBLIC REPORT</div><div class="grid">${h.received.map((n,i)=>`<div class="panel team${i}"><h3 class="${cl(i)}">${team(i)}</h3><div class="big">${n}</div><small>이번 라운드 획득 칩</small></div>`).join('')}</div><small>양수·음수 구분과 누적 점수는 비공개입니다.</small></div>`:''}
+function publicReport(){const report=state.history.at(-1);return report?turnUI.publicReport(report.round,report.received):''}
 function rowInfo(r){return `<table><tbody><tr><td>사격 적중 합계</td><td>${fmt(r.hit)}</td></tr><tr><td>사격 양수칩 / 음수칩</td><td>${r.shotPos} / ${r.shotNeg}</td></tr><tr><td>양수칩 제출</td><td>${r.posOut}</td></tr><tr><td>양수베팅 지급</td><td>${r.mode==='positive'?2*r.win:0}</td></tr><tr><td>음수칩 제출</td><td>${r.negOut}</td></tr><tr><td>음수칩 반환</td><td>${r.mode==='negative'?r.stake-r.win:0}</td></tr><tr><td>양수칩 교환</td><td>${r.mode==='negative'?r.win:0}</td></tr><tr><td>이번 순득점</td><td>${fmt(r.delta)}</td></tr><tr><td>최종 보유 양수 / 음수</td><td>${r.end.pos} / ${r.end.neg}</td></tr><tr><td>공개 획득 칩</td><td>${r.publicReceived}</td></tr></tbody></table>`}
 function resultUI(){let s=publicReport(),o=ownView();if(state.gm){let h=state.gm.settlement;s+=`<div class="panel"><div class="eyebrow">GM ONLY · 절대 공개 화면에 표시하지 마세요</div><h2>실물 칩 정산 지시</h2>${h.rows.map((r,i)=>`<div class="panel team${i}"><h3 class="${cl(i)}">${team(i)}</h3><div class="notice">사격 양수 ${r.shotPos}개 · 음수 ${r.shotNeg}개 지급${r.mode==='positive'?` / 양수칩 ${r.stake}개 회수 후 ${2*r.win}개 지급`:r.mode==='negative'?` / 음수칩 ${r.stake}개 회수 후 음수 ${r.stake-r.win}개 반환 및 양수 ${r.win}개 교환`:''}</div>${rowInfo(r)}${btn('chipDone',state.gm.chipDone[i]?'칩 정산 완료 ✓':'칩 정산 완료 확인',`data-i="${i}" ${state.gm.chipDone[i]?'disabled':''}`,'full')}</div>`).join('')}<details><summary>GM 작전 및 실제 현상금</summary>${fullHistory(h)}</details>${btn('next',state.round===state.total?'최종 결과 공개':'다음 라운드 시작',state.gm.chipDone.every(Boolean)?'':'disabled','primary full')}</div>`}else if(o){s+=`<div class="panel team${o.i}"><h2>우리 팀 비밀 정산</h2>${rowInfo(o.result.row)}${o.result.plans.map((c,j)=>`<p>${esc(cardLine(c))}${o.result.blocked.includes(j)?' · 저지됨':''}</p>`).join('')}${canEdit()&&(state.mode==='multi'||tutorial)?btn('next',state.ready[o.i]?'준비 완료 · 상대 대기':state.round===state.total?'최종 공개 준비':'다음 라운드 준비',state.ready[o.i]?'disabled':'','primary full'):''}</div>`}return s}
 function fullHistory(h){return `<p>시작 현상금: ${h.base.join(' / ')}<br>사격 직전 실제 현상금: ${h.actual.join(' / ')}<br>다음 현상금: ${h.next.join(' / ')}</p>${[0,1].map(i=>`<div class="panel team${i}"><h3 class="${cl(i)}">${team(i)} · ${h.shots[i][0]+1}번 × ${h.shots[i].length}발</h3>${h.plans[i].map((c,j)=>`<p>${esc(cardLine(c))}${h.blocks.some(b=>b[2]===i&&b[3]===j)?' · 저지됨':''}</p>`).join('')}<p>배분: ${esc(allocText(h.choices[i].grant))}</p>${rowInfo(h.rows[i])}</div>`).join('')}`}

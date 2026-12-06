@@ -4,6 +4,25 @@
   const signed = n => n > 0 ? `+${n}` : String(n);
   const bountyText = value => value === null ? '?' : signed(value);
 
+  function publicReport(round, received) {
+    return `<section class="round-report" aria-label="공개 정산">
+      <h2 data-match-report tabindex="-1">${round}라운드 공개 정산</h2>
+      <div class="round-report-art">
+        <picture>
+          <source media="(max-width: 680px) and (pointer: coarse)" srcset="../turn-art/result.png" width="941" height="1672">
+          <img src="../turn-art/desktop/result.png" width="1672" height="941" alt="" decoding="async">
+        </picture>
+        <dl class="round-report-counts" aria-label="이번 라운드 획득 칩">${['RED','BLUE'].map((team, index) => `
+          <div class="round-report-team" data-team="${team}">
+            <dt class="round-report-team-label">${team}</dt>
+            <dd><strong>${received[index]}</strong><small>개</small></dd>
+          </div>`).join('')}
+        </dl>
+      </div>
+      <p>이번 라운드에 각 팀이 획득한 칩 개수</p>
+    </section>`;
+  }
+
   function board(values, selected) {
     return `<figure class="turn-board" aria-label="공용 현상금 보드">
       <div class="turn-board-arc" aria-hidden="true"></div>
@@ -165,5 +184,5 @@
     globalThis.addEventListener?.('blur', hide);
   }
 
-  globalThis.Target180Turn = {board, grantDesk, categories, cardPage, dialog, show, enableBoardPeek};
+  globalThis.Target180Turn = {board, grantDesk, publicReport, categories, cardPage, dialog, show, enableBoardPeek};
 })();

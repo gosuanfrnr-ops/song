@@ -54,6 +54,7 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   for (let i = 0; i < 30 && !dialog.open; i++) await setImmediate();
   assert.ok(dialog.open);
   assert.match(app.markup, /class="turn-board" aria-label="공용 현상금 보드"/);
+  assert.doesNotMatch(app.markup, /class="round-report"/);
   assert.doesNotMatch(app.markup, /180°/);
   assert.equal((app.markup.match(/class="turn-point\b/g) ?? []).length, 10);
   assert.doesNotMatch(app.markup, /<img/);
@@ -129,6 +130,12 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.match(app.markup, /4번 · 기존 \+4 \/ 배분 -1점/);
   assert.match(app.markup, /<small>4번<\/small><b>\+4<\/b><span class="grant-token-change"[^>]*>-1/);
   await click('grant-submit');
+  const publicReport = app.markup.match(/<section class="round-report"[\s\S]*?<\/section>/)?.[0];
+  assert.ok(publicReport);
+  assert.match(publicReport, /srcset="\.\.\/turn-art\/result\.png"/);
+  assert.match(publicReport, /src="\.\.\/turn-art\/desktop\/result\.png"/);
+  assert.deepEqual([...publicReport.matchAll(/<dd><strong>(\d+)<\/strong>/g)].map(match => Number(match[1])), [17, 3]);
+  assert.doesNotMatch(publicReport, /순점수|최종 보유|격발 구역|현상금 배분|양수|음수/);
   assert.match(app.markup, /우리 팀 비밀 정산/);
   assert.match(app.markup, /사격 양수칩 \/ 음수칩<\/td><td>10 \/ 3/);
   assert.match(dialog.innerHTML, /최종 양수 17개, 음수 8개/);
@@ -136,6 +143,7 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
 
   await click('next');
   assert.match(app.markup, /R2\/5 · 격발 위치 지정/);
+  assert.doesNotMatch(app.markup, /class="round-report"/);
   assert.match(app.markup, /<small>4번<\/small>\+12/);
   assert.match(app.markup, /<small>9번<\/small>\?/);
   assert.match(app.markup, /class="turn-point turn-point-hidden"[^>]+>\s*<small>9번<\/small><b>\?<\/b>/);
