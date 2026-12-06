@@ -47,6 +47,8 @@ const moneyScale=1_000;
 const priceStep=100;
 const replayWeights=[.20,.12,.07];
 const replayMoveLimit=5;
+const initialInfluenceBias=30;
+const initialInfluenceRange=21;
 const pick = (list, rng) => list[Math.floor(rng()*list.length)];
 const bounded = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const integer = (n, lo, hi) => Number.isInteger(n) && n>=lo && n<=hi;
@@ -208,7 +210,7 @@ export function createMarket(names, rng = Math.random) {
     round:1,total:totalRounds,phase:'trade',priceScale:moneyScale,prices:stocks.map(stock=>stock.price),history:[],
     trusts:accounts.map(()=>15+Math.floor(rng()*72)),
     broadcastInfluence:5+Math.floor(rng()*6),
-    influences:accounts.map(()=>12+Math.floor(rng()*17)),
+    influences:accounts.map(()=>initialInfluenceBias+Math.floor(rng()*initialInfluenceRange)),
     owners:ownersByPlatform.map(list=>pick(list,rng)),
     players:names.map(name=>({name,cash:startCash,shares:emptyOrders(),gauge:0})),
   };
@@ -234,7 +236,7 @@ function marketSettings(game){
   const seed=game.players.map(player=>player.name).join('/').split('').reduce((n,char)=>(n*31+char.charCodeAt(0))>>>0,0);
   return {
     broadcastInfluence:game.broadcastInfluence??5+seed%6,
-    influences:accounts.map((_,i)=>game.influences?.[i]??12+(seed>>>(i*4))%17),
+    influences:accounts.map((_,i)=>game.influences?.[i]??initialInfluenceBias+(seed>>>(i*4))%initialInfluenceRange),
     trusts:accounts.map((_,i)=>game.trusts?.[i]??15+(seed>>>(i*4))%72),
     owners:accounts.map(({handle},i)=>game.owners?.[i]??{handle,signature:''}),
   };

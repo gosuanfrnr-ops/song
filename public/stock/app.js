@@ -1,7 +1,7 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=account-events';
+} from './engine.js?v=price-chart';
 import {postReplies} from './replies.js?v=thread-voices';
 
 const app=document.querySelector('#market');
@@ -21,6 +21,7 @@ const color=n=>n>0?'up':n<0?'down':'flat';
 const steps={trade:'거래',action:'행동',result:'시세 공개',end:'최종 정산'};
 let game=null, view=null, busy=false, error='', phaseKey='', revision=0, socket=null;
 let orders=emptyOrders(), actions=emptyActions(), orderUnit=1;
+let chartStock=0;
 let key=read(keyName(code));
 try { if(!online&&url.searchParams.get('mode')==='practice')game=JSON.parse(read(practiceKey)); } catch {}
 
@@ -36,7 +37,7 @@ function primer(){
   return `<div class="rule-note"><details><summary>게임 규칙</summary>
     <p>뉴스를 보고 매수·매도를 확정한 뒤, 행동 턴에 SNS 계정의 영향력을 조절하세요. 라운드 끝에 종목별 등락률이 발표됩니다.</p>
     <p>SGJ 보도의 신뢰도는 100%이고, 영향력은 경기마다 5~10%로 정해집니다. 영향력은 소식에 시장이 반응할 확률입니다. 3라운드 수치는 4라운드에, 6라운드 수치는 6라운드 정산 직후에, 9라운드 수치는 10라운드에 공개됩니다.</p>
-    <p>SNS 운영자와 시작 영향력은 경기마다 무작위로 정합니다. 신뢰도는 비공개이며, 낮으면 게시물의 효과가 약해지거나 방향이 뒤집힐 수 있습니다. 신뢰도 101%는 크랙으로 1%가 됩니다.</p>
+    <p>SNS 운영자와 시작 영향력은 경기마다 무작위로 정합니다. 각 SNS는 30~50%에서 시작합니다. 신뢰도는 비공개이며, 낮으면 게시물의 효과가 약해지거나 방향이 뒤집힐 수 있습니다. 신뢰도 101%는 크랙으로 1%가 됩니다.</p>
     <p>일곱 매체에 종목을 한 자리씩 배정합니다. 한 라운드에 최대 두 자리는 주가에 영향이 없는 생활 뉴스나 잡담으로 바뀝니다.</p>
     <p>수상·사과문 같은 계정 소식은 정산 때 해당 계정의 영향력을 최대 20%p 바꿉니다. 영향력이 오르면 그 계정이 지난 라운드에서 다룬 최근 종목 최대 3개에 작은 상승 압력이 생깁니다. 내려가면 하락 압력이 생깁니다.</p>
     <p>라운드마다 영향력 게이지 +${influencePerRound}점. 남긴 점수는 이월됩니다. 같은 계정에 같은 방향으로 행동하면 최대 3%p가 보태집니다.</p>
@@ -239,10 +240,68 @@ function canOrder(i, delta){
   try{quote(next);return true}catch{return false}
 }
 
-function marketTable(){
+function chartData(){
+  const start=view.history[0]?.before?.[chartStock]??view.prices[chartStock];
+  const points=[{round:0,price:start},...view.history.map(({round,prices})=>({round,price:prices[chartStock]}))];
+  const prices=points.map(point=>point.price);
+  const low=Math.min(...prices), high=Math.max(...prices);
+  const padding=Math.max(1_000,(high-low)*.12);
+  const min=Math.max(0,Math.floor((low-padding)/1_000)*1_000);
+  const max=Math.ceil((high+padding)/1_000)*1_000;
+  const x=i=>points.length===1?50:4+92*i/(points.length-1);
+  const change=Number(((prices.at(-1)/start-1)*100).toFixed(1));
+  return {points,min,max,x,change};
+}
+
+function marketChart({points,min,max,x,change}){
+  const label=({round})=>round?`R${round}`:'시작';
+  const history=points.map(point=>`${label(point)} ${money(point.price)}원`).join(', ');
+  const ticks=Math.min(4,points.length);
+  const labels=Array.from({length:ticks},(_,i)=>ticks===1?0:Math.round(i*(points.length-1)/(ticks-1)));
+  return `<section class="price-chart" id="stock-chart"><div class="section-title"><h2>주가 차트</h2>
+    <label for="chart-stock" class="chart-picker"><span>종목</span><select id="chart-stock">${stocks.map((stock,i)=>
+      `<option value="${i}"${i===chartStock?' selected':''}>${stock.name} · ${stock.symbol}</option>`).join('')}</select></label></div>
+    <div class="chart-summary"><b>${money(points.at(-1).price)}원</b>
+      <span class="${color(change)}">${points.length>1?`시작가 대비 ${signed(change)}%`:'시작가'}</span></div>
+    <div class="chart-layout"><div class="chart-price-axis" aria-hidden="true">
+      ${[max,(min+max)/2,min].map(price=>`<span>${money(price)}원</span>`).join('')}
+    </div><div class="chart-plot ${color(change)}">
+      <canvas id="price-plot" width="960" height="320" role="img" aria-label="${stocks[chartStock].name} 주가 · ${history}"></canvas>
+      <div class="chart-round-axis" aria-hidden="true">${labels.map(i=>`<span style="left:${x(i)}%">${label(points[i])}</span>`).join('')}</div>
+    </div></div>
+  </section>`;
+}
+
+function drawPriceChart({points,min,max,x}){
+  const canvas=app.querySelector('#price-plot');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  const {width,height}=canvas;
+  const y=price=>height*(max-price)/(max-min);
+  const last=points.at(-1);
+  const line=getComputedStyle(canvas).color;
+  ctx.lineWidth=5;
+  ctx.strokeStyle=line;
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  ctx.beginPath();
+  points.forEach((point,i)=>{
+    const position=[width*x(i)/100,y(point.price)];
+    if(i===0)ctx.moveTo(...position);
+    else ctx.lineTo(...position);
+  });
+  if(points.length>1)ctx.stroke();
+  ctx.fillStyle=line;
+  ctx.beginPath();
+  ctx.arc(width*x(points.length-1)/100,y(last.price),8,0,2*Math.PI);
+  ctx.fill();
+}
+
+function marketTable(chart){
   const own=view.own, editing=view.phase==='trade'&&!view.players[own.i].ready;
   const previous=view.history.at(-1);
-  return `<section class="market-panel"><div class="section-title"><h2>${['result','end'].includes(view.phase)?'공개 시세':'종목과 내 주문'}</h2>
+  return `<section class="market-panel">${marketChart(chart)}<div class="section-title"><h2>${['result','end'].includes(view.phase)?'공개 시세':'종목과 내 주문'}</h2>
     <span>${editing?`확정 후 현금 <b>${money(quote().cash)}원</b>`:'내 보유 수량'}</span></div>
     ${editing?`<div class="order-units" role="group" aria-label="한 번에 주문할 수량">
       <span>주문 단위</span>${[1,10].map(n=>button('order-unit',n+'주',`data-i="${n}" aria-pressed="${orderUnit===n}"`)).join('')}
@@ -295,9 +354,11 @@ function render(){
   const status='<p id="market-status" role="status" aria-live="polite">'+esc(error)+'</p>';
   if(!view){app.innerHTML=entry()+status;return}
   if(view.phase==='lobby'){app.innerHTML=lobby()+status;return}
-  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span></div>
+  const chart=chartData();
+  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span><a href="#stock-chart">주가 차트 ↓</a></div>
     <div><span>현금 <b>${money(view.own.cash)}원</b></span><span>총 자산 <b>${money(view.own.worth)}원</b></span></div>
-  </div>${results()}${broadcast()}${influenceBrief()}${accountNews()}${social()}${watchBoard()}${marketTable()}${history()}${primer()}${status}`;
+  </div>${results()}${broadcast()}${influenceBrief()}${accountNews()}${social()}${watchBoard()}${marketTable(chart)}${history()}${primer()}${status}`;
+  drawPriceChart(chart);
 }
 
 function useView(next){
@@ -370,6 +431,15 @@ app.addEventListener('submit',async event=>{
     }else if(mode==='create')enter(await request('/api/market/create',{name,size}));
     else enter(await request(endpoint('join'),{name,invite}));
   }catch(e){error=e.message;render()}finally{busy=false}
+});
+
+app.addEventListener('change',event=>{
+  if(event.target.id!=='chart-stock')return;
+  const selected=Number(event.target.value);
+  if(!stocks[selected])return;
+  chartStock=selected;
+  render();
+  app.querySelector('#chart-stock')?.focus({preventScroll:true});
 });
 
 app.addEventListener('click',async event=>{

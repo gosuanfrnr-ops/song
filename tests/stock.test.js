@@ -61,7 +61,7 @@ test('cash, removal of trust orders, independent influence and carry-over are va
   step(game,1,'influence',{actions:emptyActions()},rng);
   assert.equal(game.trusts[0],51);
   assert.equal(game.trusts[1],99);
-  assert.deepEqual(game.influences,[21,22,19,20,20,20]);
+  assert.deepEqual(game.influences,[41,42,39,40,40,40]);
   step(game,0,'next',{},rng);
   assert.equal(game.players[0].gauge,16);
   assert.equal(game.players[1].gauge,20);
@@ -223,7 +223,11 @@ test('a match keeps its sampled broadcasters and owners, with other seeds pickin
   assert.equal(one.broadcastInfluence,5);
   assert.equal(other.broadcastInfluence,10);
   assert.notDeepEqual(initial.owners,marketView(other,0).owners);
-  assert.notDeepEqual(one.influences,other.influences);
+  assert.deepEqual(one.influences,accounts.map(()=>30));
+  assert.deepEqual(other.influences,accounts.map(()=>50));
+  const mixed=createMarket(['A'],seed());
+  assert.ok(mixed.influences.every(value=>value>=30&&value<=50));
+  assert.ok(new Set(mixed.influences).size>1);
   assert.equal(initial.influenceReveal,null);
   step(one,0,'trade',{orders:emptyOrders()},()=>.5);
   step(one,0,'influence',{actions:emptyActions()},()=>.5);
@@ -352,9 +356,12 @@ for(const size of [1,10])test(`online market runs 12 rounds for ${size} seat(s) 
 
 test('practice UI opens the news, confirms a trade and spends the action gauge',async()=>{
   const code=readFileSync(new URL('../public/stock/app.js',import.meta.url),'utf8').replace(/^import \{[\s\S]*?\} from '\.\/[^']+';\r?\n/gm,'');
-  const handlers={},saved=new Map(),app={addEventListener(event,handler){handlers[event]=handler},querySelector(){return null}};
+  const handlers={},saved=new Map(),drawn=[];
+  const context2d={beginPath(){},moveTo(){},lineTo(x,y){drawn.push([x,y])},stroke(){},arc(){},fill(){}};
+  const canvas={width:960,height:320,getContext:()=>context2d};
+  const app={addEventListener(event,handler){handlers[event]=handler},querySelector(selector){return selector==='#price-plot'?canvas:null}};
   const profile={showModal(){this.open=true},addEventListener(_,handler){this.click=handler}};
-  const context=createContext({...market,postReplies,URL,createMarket:names=>createMarket(names,()=>.6),
+  const context=createContext({...market,postReplies,URL,getComputedStyle:()=>({color:'#9ecaff'}),createMarket:names=>createMarket(names,()=>.6),
     location:new URL('https://game.test/stock/?mode=practice'),
     document:{querySelector:selector=>selector==='#market'?app:profile},localStorage:{getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)},
     FormData:class{constructor(fields){this.fields=fields}get(name){return this.fields[name]}},
@@ -368,6 +375,10 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/디쓱갤/);
   assert.match(app.innerHTML,/1,000,000원/);
   assert.match(app.innerHTML,/<h2>계정 소식<\/h2>/);
+  assert.match(app.innerHTML,/엔디비움 주가 · 시작 140,000원/);
+  assert.equal(drawn.length,0);
+  handlers.change({target:{id:'chart-stock',value:'5'}});
+  assert.match(app.innerHTML,/쿠팡팡 주가 · 시작 65,000원/);
   assert.doesNotMatch(app.innerHTML,/영향력 특별 공개/);
   assert.match(app.innerHTML,/R1 \/ 12/);
   assert.doesNotMatch(app.innerHTML,/신뢰도 매수|신뢰도 동결|유료 행동/);
@@ -389,9 +400,12 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await click('influence');
   assert.match(app.innerHTML,/R1 종가 공개/);
   assert.match(app.innerHTML,/공개 시세/);
+  assert.match(app.innerHTML,/쿠팡팡 주가 · 시작 65,000원, R1 [\d,]+원/);
+  assert.ok(drawn.length>0&&drawn.every(point=>point.every(Number.isFinite)));
   assert.match(app.innerHTML,/주가에 반영할 지난 글 없음/);
   await click('next');
   assert.match(app.innerHTML,/R2 \/ 12/);
+  assert.match(app.innerHTML,/쿠팡팡 주가 · 시작 65,000원, R1 [\d,]+원/);
   assert.equal(JSON.parse(saved.get('signal-market-practice-v1')).players[0].gauge,15);
   await click(null,{profile:'3'});
   assert.equal(profile.open,true);
