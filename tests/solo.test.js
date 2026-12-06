@@ -51,6 +51,8 @@ for (const count of [2, 3, 4]) {
       assert.equal((game.app.innerHTML.match(/class="round-report-team"/g) ?? []).length, count);
       assert.match(game.app.innerHTML, /data-act="round-history"/);
       assert.match(game.app.innerHTML, /정산 과녁판/);
+      assert.match(game.app.innerHTML, /보유 칩 증감/);
+      assert.doesNotMatch(game.app.innerHTML, /과녁 변동과 격발 기록|사격 지급: 양수/);
       assert.equal(game.run('roundRecords().at(-1).own.cards.length'), 3);
       assert.doesNotMatch(game.app.innerHTML, /전체 작전 복기|작전 오류/);
       if (round === 1) {
@@ -62,6 +64,7 @@ for (const count of [2, 3, 4]) {
     }
     assert.equal(game.run('s.phase'), 'end');
     assert.match(game.app.innerHTML, /전체 작전 복기/);
+    assert.match(game.app.innerHTML, /과녁 변동과 격발 기록/);
     assert.equal(game.run('s.teams.every((_,i)=>sum(remaining(s,i))===0)'), true);
   });
 }

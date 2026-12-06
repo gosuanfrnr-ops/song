@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 import {createContext, runInContext} from 'node:vm';
 import worker, {GameRoom} from '../src/index.js';
 import * as engine from '../public/engine.js';
+import {fresh, settle} from '../src/engine.js';
+import '../public/turn-ui.js';
 
 const origin = 'https://target180.test';
 const read = name => readFileSync(new URL('../public/' + name, import.meta.url), 'utf8');
@@ -170,10 +172,14 @@ for (const size of [2, 3, 4]) {
       assert.equal(report.history.at(-1).received.length, size);
       assert.deepEqual(Object.keys(report.history.at(-1)), ['round','received','board']);
       if (round === 2) assert.equal(report.history.at(-1).board[8], null);
-      if (round === 1) assert.equal((await state(credentials[0])).own.result.row.win, 1);
+      const privateView = await state(credentials[0]);
+      assert.deepEqual(Object.keys(privateView.own.result.row), ['start','end','delta','publicReceived']);
+      assert.deepEqual(Object.keys(privateView.own.history.at(-1).row), ['start','end','delta','publicReceived']);
       for (const player of players) {
         await player.refresh();
         assert.match(player.app.innerHTML, /내 비밀 정산/);
+        assert.match(player.app.innerHTML, /보유 칩 증감/);
+        assert.doesNotMatch(player.app.innerHTML, /사격 양수칩|양수베팅 지급|과녁 변동과 격발 기록/);
         assert.match(player.app.innerHTML, /정산 과녁판/);
         if (round === 2) {
           assert.match(player.app.innerHTML, /시크릿 공개<\/b> · 9번 [+-]?\d+/);
@@ -189,6 +195,8 @@ for (const size of [2, 3, 4]) {
     }
     await host.refresh();
     assert.match(host.app.innerHTML, /전체 복기/);
+    assert.match(host.app.innerHTML, /과녁 변동과 격발 기록/);
+    assert.match(host.app.innerHTML, /BLUE · Player 1 2발/);
     await host.click('round-history');
     assert.match(host.history.innerHTML, /2라운드<\/option>/);
     assert.match(host.selectRound(0), /시크릿/);
@@ -196,5 +204,28 @@ for (const size of [2, 3, 4]) {
     const end = await state();
     assert.equal(end.final.score.length, size);
     assert.equal(end.final.history.length, 2);
+    assert.equal(end.final.history[0].rows[0].win, 1);
   });
 }
+
+test('final target recap shows applied cards in order and all shooters on the affected target', () => {
+  const game = fresh(2,5,[1,2,3,4,5,6,7,8,9,10],0,5,4);
+  const mods = engine.Z(); mods[0] = 2;
+  const blockedMods = engine.Z(); blockedMods[6] = -2;
+  game.choices = [0,0,1,9].map(z => ({z,grant:engine.Z()}));
+  game.plans = [
+    [{t:'bounty',mods},{t:'swap',z:1,to:2}],
+    [{t:'reverse',z:0},{t:'vest',z:0}],
+    [{t:'swap',z:3,to:4},{t:'counter',target:'bounty',z:6}],
+    [{t:'swap',z:4,to:5},{t:'bounty',mods:blockedMods}],
+  ];
+  const html = globalThis.Target180Turn.targetRecap(settle(game),
+    i => ['RED','<BLUE>','GREEN','GOLD'][i], type => engine.CARDS[type][0]);
+  assert.match(html, /1번 · \+1 → -3/);
+  assert.match(html, /RED · <b>현상금 조작<\/b> · \+1 → \+3[\s\S]*&lt;BLUE&gt; · <b>반전<\/b> · \+3 → -3/);
+  assert.match(html, /&lt;BLUE&gt; · <b>방탄조끼<\/b> · 사격 0점/);
+  assert.match(html, /RED 1발 \/ &lt;BLUE&gt; 1발/);
+  assert.match(html, /2번 · \+2 → \+3/);
+  assert.match(html, /3번 · \+3 → \+2/);
+  assert.doesNotMatch(html, /<h4>[4567]번|GOLD · <b>현상금 조작/);
+});

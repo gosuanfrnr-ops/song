@@ -62,6 +62,17 @@
 .turn-settled-board { max-width: 800px; margin-inline: auto; }
 .turn-settled-board p { margin: 5px 0; }
 .turn-secret-reveal { color: #e4d1ff; }
+.round-chip-summary { display: grid; gap: 6px; margin: 8px 0 12px; }
+.round-chip-summary > div {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px;
+  border-bottom: 1px solid var(--line); padding: 4px 0;
+}
+.round-chip-summary dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.target-recap { margin: 12px 0 18px; }
+.target-recap-zone { padding: 8px 10px; margin-top: 6px; border: 1px solid var(--line); border-radius: 6px; }
+.target-recap-zone h4 { margin: 0 0 4px; font-variant-numeric: tabular-nums; }
+.target-recap-zone ul { margin: 0 0 4px; padding-left: 20px; }
+.target-recap-zone p { margin: 0; }
 
 .turn-inventory { margin: 12px 0; }
 .turn-mandatory {

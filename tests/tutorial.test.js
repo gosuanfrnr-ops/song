@@ -159,7 +159,8 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.doesNotMatch(publicReport, /순점수|최종 보유|격발 구역|현상금 배분|양수|음수/);
   assert.match(app.markup, /우리 팀 비밀 정산/);
   assert.match(app.markup, /정산 과녁판/);
-  assert.match(app.markup, /사격 양수칩 \/ 음수칩<\/td><td>10 \/ 3/);
+  assert.match(app.markup, /보유 칩 증감/);
+  assert.doesNotMatch(app.markup, /사격 양수칩 \/ 음수칩|양수베팅 지급/);
   assert.match(dialog.innerHTML, /최종 양수 17개, 음수 8개/);
   assert.match(dialog.innerHTML, /공개 획득 칩 17개/);
 

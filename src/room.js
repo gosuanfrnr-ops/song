@@ -30,7 +30,22 @@ function publicHistory(s,individual){
   ...(individual?{board:h.startDisplay.slice()}:{}),
  }));
 }
-export function own(r,i){const s=r.game,h=s.history.at(-1);const a=remaining(s,i);return {i,chips:cp(s.teams[i]),score:net(s.teams[i]),ammo:bulletCount(s,i),stock:a,mandatory:['choice','cards'].includes(r.phase)?mandatory(a,[],s.round,s.total):TYPES.map(()=>0),combos:r.phase==='cards'?feasible(a,[],s.round,s.total).map(cs=>cs.map(c=>c.t)):[],choice:cp(s.choices[i]),submitted:!!s.plans[i],locked:cp(s.spy[i]),draft:cp(r.draft[i]),plans:cp(s.plans[i]),history:s.history.map(h=>({round:h.round,row:cp(h.rows[i]),choice:cp(h.choices[i]),plans:cp(h.plans[i]),blocked:h.blocks.filter(b=>b[2]===i).map(b=>b[3])})),result:r.phase==='result'&&h?{board:cp({actual:h.actual,startDisplay:h.startDisplay,shielded:h.shielded}),row:cp(h.rows[i]),choice:cp(h.choices[i]),plans:cp(h.plans[i]),blocked:h.blocks.filter(b=>b[2]===i).map(b=>b[3])}:null}}
+function privateRound(h,i){
+ const {start,end,delta,publicReceived}=h.rows[i];
+ return {round:h.round,row:cp({start,end,delta,publicReceived}),choice:cp(h.choices[i]),
+  plans:cp(h.plans[i]),blocked:h.blocks.filter(b=>b[2]===i).map(b=>b[3])};
+}
+export function own(r,i){
+ const s=r.game,h=s.history.at(-1),stock=remaining(s,i);
+ const result=r.phase==='result'&&h?{
+  ...privateRound(h,i),board:cp({actual:h.actual,startDisplay:h.startDisplay,shielded:h.shielded}),
+ }:null;
+ return {i,chips:cp(s.teams[i]),score:net(s.teams[i]),ammo:bulletCount(s,i),stock,
+  mandatory:['choice','cards'].includes(r.phase)?mandatory(stock,[],s.round,s.total):TYPES.map(()=>0),
+  combos:r.phase==='cards'?feasible(stock,[],s.round,s.total).map(cs=>cs.map(c=>c.t)):[],
+  choice:cp(s.choices[i]),submitted:!!s.plans[i],locked:cp(s.spy[i]),draft:cp(r.draft[i]),plans:cp(s.plans[i]),
+  history:s.history.map(h=>privateRound(h,i)),result};
+}
 export function view(r,key){
  const m=auth(r,key),s=r.game,done=r.phase==='end',gm=m?.role==='gm';
  const out={code:r.code,mode:r.mode,size:r.size,total:s.total,round:s.round,phase:r.phase,revision:r.revision,board:['choice','cards'].includes(r.phase)?display(s):null,history:publicHistory(s,r.mode==='ffa'),members:Object.values(r.members).map(x=>({id:x.id,name:x.name,role:x.role,team:x.team,captain:x.captain})),me:m?{...m,host:m.id===r.host}:null,ready:r.ready,choiceReady:s.choices.map(Boolean),planReady:s.plans.map(Boolean)};

@@ -66,6 +66,60 @@
     </section>`;
   }
 
+  function chipSummary({start, end, delta}) {
+    return `<dl class="round-chip-summary">
+      <div><dt>이번 순득점</dt><dd>${signed(delta)}점</dd></div>
+      <div><dt>보유 칩 증감</dt><dd>양수 ${signed(end.pos - start.pos)}개 · 음수 ${signed(end.neg - start.neg)}개</dd></div>
+      <div><dt>최종 보유</dt><dd>양수 ${end.pos}개 · 음수 ${end.neg}개</dd></div>
+    </dl>`;
+  }
+
+  function targetRecap(round, playerName, cardName) {
+    const values = round.base.slice();
+    const changes = values.map(() => []);
+    const active = round.effective.flatMap((cards, player) => cards.map(card => ({card, player})));
+    const recordValue = (zone, next, entry) => {
+      const before = values[zone];
+      if (before !== next) changes[zone].push({...entry, effect: `${signed(before)} → ${signed(next)}`});
+      values[zone] = next;
+    };
+    for (const entry of active.filter(e => e.card.t === 'bounty')) {
+      entry.card.mods.forEach((delta, zone) => { if (delta) recordValue(zone, values[zone] + delta, entry); });
+    }
+    const swaps = active.filter(e => e.card.t === 'swap');
+    for (const [index, entry] of swaps.entries()) {
+      const {z, to} = entry.card;
+      const conflict = swaps.some(({card}, other) => index !== other &&
+        [card.z, card.to].some(zone => zone === z || zone === to));
+      if (conflict) continue;
+      const fromValue = values[z];
+      recordValue(z, values[to], entry);
+      recordValue(to, fromValue, entry);
+    }
+    for (const entry of active.filter(e => e.card.t === 'reverse')) {
+      const {z} = entry.card;
+      recordValue(z, -values[z], entry);
+    }
+    for (const entry of active.filter(e => e.card.t === 'vest')) {
+      changes[entry.card.z].push({...entry, effect: '사격 0점'});
+    }
+
+    const zones = changes.map((effects, zone) => {
+      const shooters = round.shots.flatMap((shots, player) => {
+        const count = shots.filter(z => z === zone).length;
+        return count ? [`${escape(playerName(player))} ${count}발`] : [];
+      });
+      if (!effects.length && !shooters.length) return '';
+      return `<article class="target-recap-zone">
+        <h4>${zone + 1}번 · ${signed(round.base[zone])} → ${signed(round.actual[zone])}</h4>
+        ${effects.length ? `<ul>${effects.map(({player, card, effect}) =>
+          `<li>${escape(playerName(player))} · <b>${escape(cardName(card.t))}</b> · ${effect}</li>`).join('')}</ul>` : ''}
+        <p><b>격발</b> · ${shooters.join(' / ') || '없음'}</p>
+      </article>`;
+    }).join('');
+    return `<section class="target-recap"><h3>과녁 변동과 격발 기록</h3>${zones}</section>`;
+  }
+
   function inventory(cards, expanded = false) {
     const required = cards.filter(card => card.required > 0);
     return `<section class="turn-inventory">
@@ -299,5 +353,5 @@
     globalThis.addEventListener?.('blur', hide);
   }
 
-  globalThis.Target180Turn = {board, settledBoard, inventory, reloadPreview, grantDesk, publicReport, categories, cardPage, dialog, show, enableBoardPeek, historyButton, roundHistory};
+  globalThis.Target180Turn = {board, settledBoard, chipSummary, targetRecap, inventory, reloadPreview, grantDesk, publicReport, categories, cardPage, dialog, show, enableBoardPeek, historyButton, roundHistory};
 })();
