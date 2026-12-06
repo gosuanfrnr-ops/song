@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {setImmediate} from 'node:timers/promises';
 import {readFileSync} from 'node:fs';
 import '../public/turn-ui.js';
+import '../public/card-ui.js';
 
 test('tutorial uses the match screen, teaches all cards and advances to the real round-two board', async t => {
   const uiElement = () => ({
@@ -112,7 +113,7 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.match(app.markup, /RED · 비밀 작전/);
   assert.doesNotMatch(app.markup, /class="op-card-art"/);
   await click('card-category', {group: 'action'});
-  assert.match(app.markup, /op-card-sequence">발동 4</);
+  assert.deepEqual([...app.markup.matchAll(/op-card-sequence">발동순서 (\d+)</g)].map(match => Number(match[1])), [1,2,2,3]);
   assert.equal((app.markup.match(/class="op-card-art"/g) ?? []).length, 4);
   assert.doesNotMatch(app.markup, /data-type="positive"/);
   assert.match(app.markup, /data-board-peek aria-expanded="false"/);
@@ -128,14 +129,14 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.equal(app.openings.length, 2);
   await click('card-effect-done');
   await click('card-category', {group: 'bet'});
-  assert.match(app.markup, /op-card-sequence">발동 2→9</);
+  assert.doesNotMatch(app.markup, /op-card-sequence/);
   await click('card', {t: 'positive'});
   assert.equal(app.openings.length, 3);
   for (let i = 0; i < 2; i++) await click('alloc', {kind: 'bets', z: '6', d: '1'});
   await click('card-effect-done');
   await click('card-category', {group: 'prep'});
   assert.match(app.markup, /같은 구역 2발 · 두 발의 격발 점수를 합산한 뒤 크랙 1회/);
-  assert.match(app.markup, /op-card-sequence">발동 10</);
+  assert.doesNotMatch(app.markup, /op-card-sequence/);
   assert.match(app.markup, /상대가 이전 라운드 중 하나에 어떤 작전카드를 냈는지 조회\. 즉시확인\./);
   await click('card', {t: 'reload'});
   assert.match(app.markup, /id="turn-title"[^>]*>작전 카드 확인/);
@@ -173,6 +174,16 @@ test('tutorial uses the match screen, teaches all cards and advances to the real
   assert.match(app.markup, /이번 사격 2발/);
   assert.match(dialog.innerHTML, /2라운드 · 바뀐 공용 보드/);
   assert.ok(app.controls.every(control => control.disabled));
+});
+
+test('only action cards show activation order, numbered in listing order', () => {
+  const {groups, face} = globalThis.Target180Cards;
+  assert.deepEqual(groups.action.types, ['counter','bounty','swap','reverse','vest']);
+  groups.action.types.forEach((type,i) =>
+    assert.match(face(type,type,'',false), new RegExp(`발동순서 ${i+1}<`)));
+  for (const type of [...groups.prep.types,...groups.bet.types]) {
+    assert.doesNotMatch(face(type,type,'',false), /발동순서/);
+  }
 });
 
 test('popup expansion CSS applies at all widths and honors reduced motion', () => {

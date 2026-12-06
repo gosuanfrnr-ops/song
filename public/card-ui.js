@@ -19,15 +19,16 @@
 
   const groupFor = type => Object.keys(groups).find(key => groups[key].types.includes(type));
 
-  function face(type, title, copy, chosen, sequence) {
+  function face(type, title, copy, chosen) {
     const group = groupFor(type);
     const [symbol, description] = art[type];
+    const position = groups.action.types.indexOf(type) + 1;
     return `<span class="op-card-turn" data-group="${group}">
       <span class="op-card-front">
         <span class="op-card-meta">${groups[group].label}<span>${chosen ? '선택됨' : copy}</span></span>
-        <span class="op-card-sequence">발동 ${sequence}</span>
         <span class="op-card-art" data-type="${type}" aria-hidden="true">${symbol}</span>
-        <strong>${title}</strong><span class="op-card-desc">${description}</span>
+        <span class="op-card-heading"><strong>${title}</strong>${position ? `<span class="op-card-sequence">발동순서 ${position}</span>` : ''}</span>
+        <span class="op-card-desc">${description}</span>
       </span>
     </span>`;
   }

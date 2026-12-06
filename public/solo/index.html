@@ -19,7 +19,7 @@ main{max-width:760px}.privatewrap{max-width:740px}.inventory{grid-template-colum
 .team2{border-color:var(--green)} .team3{border-color:var(--gold)}
 .solo-standings .team0 b{color:var(--red)} .solo-standings .team1 b{color:var(--blue)}
 .solo-standings .team2 b{color:var(--green)} .solo-standings .team3 b{color:var(--gold)}
-</style><link rel="stylesheet" href="../card-ui.css?v=settlement-board"><link rel="stylesheet" href="../turn-ui.css?v=final-recap"></head><body><main id="app"></main><script src="../card-ui.js?v=settlement-board"></script><script src="../turn-ui.js?v=final-recap"></script><script>'use strict';
+</style><link rel="stylesheet" href="../card-ui.css?v=activation-order"><link rel="stylesheet" href="../turn-ui.css?v=final-recap"></head><body><main id="app"></main><script src="../card-ui.js?v=activation-order"></script><script src="../turn-ui.js?v=final-recap"></script><script>'use strict';
 const operationCards = globalThis.Target180Cards;
 const turnUI = globalThis.Target180Turn;
 let turnPanel=null, turnGroup='action', turnPage=0, turnIndex=0, grantZone=-1;
@@ -202,7 +202,7 @@ function cardPool(stock,d,m) {
     const chosen = index >= 0;
     const allowed = chosen ? removable(d[index],d,m) :
       d.length < 3 && available(type,s.round,s.total) && feasible(stock,[...d,newCard(type)],s.round,s.total).length > 0;
-    return btn(chosen?'remove':'add',operationCards.face(type,name(type),quantity > 1 ? copy+'/'+quantity : '',chosen,SEQ[type]),
+    return btn(chosen?'remove':'add',operationCards.face(type,name(type),quantity > 1 ? copy+'/'+quantity : '',chosen),
       !allowed,`class="op-card" data-t="${type}" data-copy="${copy}" data-j="${index}" aria-pressed="${chosen}"`);
   };
   return operationCards.groups[turnGroup].types.flatMap(type => {

@@ -1,5 +1,5 @@
-import {CARDS,SEQ,ACTION_TARGETS,TYPES,Z,cp,sum,isBet,available,validAlloc} from './engine.js?v=settlement-board';
-import './card-ui.js?v=settlement-board';
+import {CARDS,ACTION_TARGETS,TYPES,Z,cp,sum,isBet,available,validAlloc} from './engine.js?v=settlement-board';
+import './card-ui.js?v=activation-order';
 import './turn-ui.js?v=final-recap';
 const operationCards = globalThis.Target180Cards;
 const turnUI = globalThis.Target180Turn;
@@ -126,7 +126,7 @@ function cardPoolMarkup(o,d) {
     const index = indices[copy];
     const chosen = index !== undefined;
     const canUse = chosen ? removableCard(d.cards[index],d,o) : d.cards.length < 3 && validBase(o,[...d.cards,{t:type}]);
-    return btn('card', operationCards.face(type,name(type),stock > 1 ? (copy+1)+'/'+stock : '',chosen,SEQ[type]),
+    return btn('card', operationCards.face(type,name(type),stock > 1 ? (copy+1)+'/'+stock : '',chosen),
       `data-t="${type}" data-j="${chosen?index:-1}" aria-pressed="${chosen}" ${canUse?'':'disabled'}`, 'op-card');
   };
   const {types} = operationCards.groups[turnGroup];
