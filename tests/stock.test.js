@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {createContext,runInContext} from 'node:vm';
 import worker,{GameRoom} from '../src/index.js';
 import * as market from '../public/stock/engine.js';
-import {editorial,neutralEditorial,postReplies} from '../public/stock/editorial.js';
+import {editorial,neutralEditorial} from '../public/stock/editorial.js';
+import {postReplies} from '../public/stock/replies.js';
 
 const {accounts,stocks,createMarket,changeTrust,emptyOrders,emptyActions,marketAction,marketView,playBots,postMove,marketReaction,totalRounds}=market;
 const step=(game,i,action,data={},rng)=>marketAction(game,i,{action,...data,round:game.round,phase:game.phase},rng);
@@ -147,11 +148,30 @@ test('settled posts keep aggregated reactions and fictional comments in each pla
   const report=marketView(game,1).history.at(-1).posts[3];
   assert.deepEqual(report.reactions,{likes:3,reposts:1,insults:3,rumors:3});
   const replies=postReplies(3,1,report.symbol,report.reactions);
-  assert.ok(replies.some(reply=>reply.kind==='rumors'&&reply.text.includes('일진')));
-  assert.ok(replies.some(reply=>reply.kind==='insults'&&reply.text.includes('도토리')));
+  assert.ok(replies.some(reply=>reply.kind==='rumors'));
+  assert.ok(replies.some(reply=>reply.kind==='insults'));
   assert.equal(replies.reduce((sum,reply)=>sum+reply.copies,0),6);
-  assert.ok(postReplies(4,1,null,report.reactions).some(reply=>reply.text.includes('덬')));
-  assert.ok(postReplies(5,1,null,report.reactions).some(reply=>reply.text.includes('인증')));
+});
+
+test('all six reply styles have varied archive comments, with separate off-topic references',()=>{
+  const reactions={insults:19,rumors:23},all=new Set();
+  for(let account=0;account<accounts.length;account++){
+    const market=postReplies(account,4,2,reactions);
+    const idle=postReplies(account,4,null,reactions);
+    assert.equal(new Set(market.map(reply=>reply.text)).size,24);
+    assert.equal(new Set(idle.map(reply=>reply.text)).size,8);
+    assert.equal(market[0].kind,'insults');
+    assert.equal(market[1].kind,'rumors');
+    for(const replies of [market,idle]){
+      replies.forEach(reply=>all.add(reply.text));
+      for(const [kind,count] of Object.entries(reactions))
+        assert.equal(replies.filter(reply=>reply.kind===kind).reduce((sum,reply)=>sum+reply.copies,0),count);
+    }
+    const sparse={insults:1,rumors:1};
+    assert.deepEqual(postReplies(account,1,0,sparse),postReplies(account,1,0,sparse));
+    assert.equal(new Set(Array.from({length:12},(_,i)=>postReplies(account,i+1,0,sparse)[0].text)).size,12);
+  }
+  assert.equal(all.size,192);
 });
 
 test('a match keeps its sampled broadcasters and owners, with other seeds picking another cast',()=>{

@@ -2,7 +2,7 @@ import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
 } from './engine.js?v=forum-feed';
-import {postReplies} from './editorial.js?v=forum-feed';
+import {postReplies} from './replies.js?v=thread-voices';
 
 const app=document.querySelector('#market');
 const profile=document.querySelector('#feed-profile');
