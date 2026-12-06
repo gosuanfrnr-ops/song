@@ -19,7 +19,7 @@ main{max-width:760px}.privatewrap{max-width:740px}.inventory{grid-template-colum
 .team2{border-color:var(--green)} .team3{border-color:var(--gold)}
 .solo-standings .team0 b{color:var(--red)} .solo-standings .team1 b{color:var(--blue)}
 .solo-standings .team2 b{color:var(--green)} .solo-standings .team3 b{color:var(--gold)}
-</style><link rel="stylesheet" href="../card-ui.css?v=activation-order"><link rel="stylesheet" href="../turn-ui.css?v=final-recap"></head><body><main id="app"></main><script src="../card-ui.js?v=activation-order"></script><script src="../turn-ui.js?v=final-recap"></script><script>'use strict';
+</style><link rel="stylesheet" href="../card-ui.css?v=activation-order"><link rel="stylesheet" href="../turn-ui.css?v=game-audio"><link rel="stylesheet" href="../game-audio.css?v=game-audio"></head><body><main id="app"></main><script src="../card-ui.js?v=activation-order"></script><script src="../turn-ui.js?v=game-audio"></script><script src="../game-audio.js?v=game-audio"></script><script>'use strict';
 const operationCards = globalThis.Target180Cards;
 const turnUI = globalThis.Target180Turn;
 let turnPanel=null, turnGroup='action', turnPage=0, turnIndex=0, grantZone=-1;
@@ -170,6 +170,18 @@ try {
     }
   }
 } catch {}
+const gameAudio = globalThis.Target180Audio?.mount(app,{
+  base:new URL('../music/',location.href),
+  onLobby:()=>location.assign(location.protocol==='file:'?'../individual/index.html':'/individual/'),
+  onQuit:()=>{
+    if(s&&!confirm('연습 경기를 종료하고 저장된 진행을 삭제할까요?'))return false;
+    resetSolo();render();return true;
+  },
+});
+function resetSolo(){
+  s=null;priv=null;turnPanel=null;err='';review=0;
+  try{localStorage.removeItem(KEY)}catch{}
+}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){storageOK=false}}
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const colors=['RED','BLUE','GREEN','GOLD'];
@@ -297,12 +309,13 @@ app.addEventListener('click',ev=>{let b=ev.target.closest('button[data-act]');if
   else if(act==='grant-reset'){if(turnPanel!=='grant')return;s.choices[priv.i].grant=Z()}
   else if(act==='grant-back'){if(turnPanel!=='grant')return;turnPanel=null}
   else if(act==='start'){let total=+document.getElementById('total').value,start=+document.getElementById('start').value,startNeg=+document.getElementById('startNeg').value;if([start,startNeg].some(n=>!Number.isInteger(n)||n<0||n>50))throw Error('시작칩은 종류별 정수 0~50');const count=Number(document.getElementById('player-count').value);if(![2,3,4].includes(count))return;s=fresh(total,start,initialBoard(),0,startNeg,count);s.difficulty=document.getElementById('difficulty').value;review=0;beginSolo()}
-else if(act==='reset'){if(!confirm('현재 경기를 초기화할까요?'))return;s=null;priv=null;turnPanel=null;try{localStorage.removeItem(KEY)}catch(e){}}else if(act==='begin')s.phase='choice';else if(act==='enter'){let i=+b.dataset.i;if(!pending().includes(i))return;priv={i,d:s.phase==='choice'?{z:-1,grant:Z()}:cp(s.pending[i]||[])};if(s.phase==='cards')force()}
-else if(act==='shot'){priv.d.z=z;s.soloPick=z}else if(act==='mod'){let c=priv.d[j],a=c.mods.slice();a[z]+=n;if(validAlloc(a))c.mods=a;finishDraft()}else if(act==='submitChoice'){if(!validChoice(s,priv.d))return;s.choices[priv.i]=cp(priv.d);priv=null;if(s.choices.every(Boolean)){s.phase='cards';priv={i:0,d:[]};force();if(priv.d.length===3)turnPanel='review'}}else if(act==='add'){
+else if(act==='reset'){if(!confirm('현재 경기를 초기화할까요?'))return;resetSolo()}else if(act==='begin')s.phase='choice';else if(act==='enter'){let i=+b.dataset.i;if(!pending().includes(i))return;priv={i,d:s.phase==='choice'?{z:-1,grant:Z()}:cp(s.pending[i]||[])};if(s.phase==='cards')force()}
+else if(act==='shot'){if(priv.d.z!==z)gameAudio?.cue('aim');priv.d.z=z;s.soloPick=z}else if(act==='mod'){let c=priv.d[j],a=c.mods.slice();a[z]+=n;if(validAlloc(a))c.mods=a;finishDraft()}else if(act==='submitChoice'){if(!validChoice(s,priv.d))return;s.choices[priv.i]=cp(priv.d);priv=null;if(s.choices.every(Boolean)){s.phase='cards';gameAudio?.cue('operation');priv={i:0,d:[]};force();if(priv.d.length===3)turnPanel='review'}}else if(act==='add'){
   if(s?.phase!=='cards'||turnPanel!=='group'||!priv)return;
   const type=b.dataset.t, copy=+b.dataset.copy, card=newCard(type,copy);
   if(priv.d.some(c=>c.t===type&&c.uiCopy===copy)||!feasible(remaining(s,priv.i),[...priv.d,card],s.round,s.total).length)return;
   priv.d.push(card);
+  gameAudio?.cue('card');
   force();
   turnIndex=priv.d.indexOf(card);
   turnPanel=type==='reload'?(priv.d.length===3?'review':'group'):'effect';

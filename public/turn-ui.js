@@ -224,7 +224,7 @@
       <header class="grant-header">
         <div><h2 id="grant-title" tabindex="-1">현상금 배분</h2>
           <p>절댓값 합계 0~3점 · 다음 라운드부터 적용</p></div>
-        <div class="turn-tools">${historyButton(showHistory)}${boardPeek({values, ...player})}</div>
+        <div class="turn-tools">${historyButton(showHistory)}${boardPeek({values, ...player})}${globalThis.Target180Audio?.button() || ''}</div>
       </header>
       <div class="grant-desk" role="group" aria-label="현상금을 배분할 구역">
         <div class="grant-arc" aria-hidden="true"></div>
@@ -270,7 +270,7 @@
 
   function dialog(title, body, actions, group = '', peek, showHistory = false) {
     return `<dialog class="turn-dialog" aria-labelledby="turn-title"${group ? ` data-group="${group}"` : ''}>
-      <header><h3 id="turn-title" tabindex="-1">${title}</h3><div class="turn-tools">${historyButton(showHistory)}${peek ? boardPeek(peek) : ''}</div></header>
+      <header><h3 id="turn-title" tabindex="-1">${title}</h3><div class="turn-tools">${historyButton(showHistory)}${peek ? boardPeek(peek) : ''}${globalThis.Target180Audio?.button() || ''}</div></header>
       <div class="turn-dialog-body">${body}</div>
       <footer>${actions}</footer>
     </dialog>`;

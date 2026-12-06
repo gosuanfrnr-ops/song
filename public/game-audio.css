@@ -1,0 +1,55 @@
+.game-options-toolbar {
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 6px 12px 0;
+}
+.top nav .game-options-toolbar { padding: 0; }
+.game-options-button {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  min-height: 42px;
+  padding: 0;
+  line-height: 1;
+  font-size: 23px;
+}
+.game-options-dialog {
+  box-sizing: border-box;
+  width: min(calc(100% - 24px), 440px);
+  max-height: 88dvh;
+  padding: 14px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink, var(--text));
+}
+.game-options-dialog::backdrop { background: #070b0cbb; }
+.game-options-dialog > header, .game-options-dialog > footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.game-options-dialog h2 { margin: 0; }
+.game-options-dialog footer { margin-top: 12px; }
+.game-audio-sliders label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  margin: 10px 0 0;
+  font-size: 15px;
+  color: inherit;
+}
+.game-audio-sliders label input[type="range"] {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 0;
+  accent-color: var(--gold);
+  background: transparent;
+}
+.game-audio-sliders output { font-variant-numeric: tabular-nums; }

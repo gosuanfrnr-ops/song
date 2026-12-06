@@ -38,6 +38,7 @@ function workerFetch() {
 
 function client(path, fetch, storage = new Map()) {
   const handlers = {}, form = {}, status = {};
+  const cues = [];
   const picker = {addEventListener(type, handler) { this[type] = handler; }};
   const historyEntry = {};
   const history = {
@@ -56,6 +57,7 @@ function client(path, fetch, storage = new Map()) {
   const sessionStorage = {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)};
   const context = createContext({
     ...engine, URL, URLSearchParams, location, sessionStorage, localStorage: sessionStorage, fetch,
+    Target180Audio: {mount: () => ({cue: name => cues.push(name), raise() {}}), button: () => ''},
     confirm: () => true, setInterval() {}, setTimeout() {}, clearTimeout() {}, WebSocket: class {},
     FormData: class {
       constructor(fields) { this.fields = fields; }
@@ -65,7 +67,7 @@ function client(path, fetch, storage = new Map()) {
   });
   scripts.forEach(script => runInContext(script, context));
   return {
-    app, status, storage, history,
+    app, status, storage, history, cues,
     submit: fields => form.onsubmit({target: fields, preventDefault() {}}),
     click: (act, data) => handlers.click({target: {closest: () => ({
       dataset: {act, ...data}, getBoundingClientRect: () => ({}),
@@ -141,6 +143,7 @@ for (const size of [2, 3, 4]) {
           assert.match(player.app.innerHTML, /시크릿 구역이라 합계와 크랙 여부를 알 수 없습니다/);
         }
         await player.click('zone', {z: String(i ? 1 : 0)});
+        assert.equal(player.cues.at(-1), 'aim');
         if (round === 1) assert.equal((player.app.innerHTML.match(/class="turn-aim-line"/g) ?? []).length, 1);
         await player.click('shot');
         if (i === 0) assert.equal((await state(credentials.at(-1))).own.choice, null);
@@ -154,12 +157,18 @@ for (const size of [2, 3, 4]) {
         const bets = engine.Z(); bets[1] = 1;
         const cards = round === 1 ? [{t:'reload'},{t:'secret',z:8},{t:'positive',bets}] : [{t:'swap',z:2,to:3},{t:'reverse',z:5},{t:'counter',target:'vest',z:4}];
         if (round === 2 && i === 0) {
+          const heard = host.cues.filter(name => name === 'operation').length;
           await host.refresh();
+          await host.refresh();
+          assert.equal(host.cues.filter(name => name === 'operation').length, heard + 1);
           await host.click('card-category', {group:'action'});
           assert.match(host.app.innerHTML, /<dialog class="turn-dialog"[\s\S]*data-act="round-history"/);
           await host.click('round-history');
           assert.equal(host.history.open, true);
           host.history.close();
+          await host.click('card', {t:'swap', j:'-1'});
+          assert.equal(host.cues.at(-1), 'card');
+          await host.click('card-back');
           await host.click('card-back');
         }
         await action(key, {action:'plan', phase:'cards', round, cards, grant:engine.Z()});

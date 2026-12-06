@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>개인전 · TARGET 180°</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=game-audio">
 </head>
 <body>
   <header class="top">
@@ -25,5 +25,13 @@
       </a>
     </nav>
   </main>
+  <script src="../game-audio.js?v=game-audio"></script>
+  <script>
+    Target180Audio.mount(document.querySelector('main'), {
+      base: new URL('../music/', location.href),
+      onLobby: () => location.assign('/'),
+      onQuit: () => { location.assign('/'); return true; },
+    });
+  </script>
 </body>
 </html>

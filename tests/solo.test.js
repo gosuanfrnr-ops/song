@@ -9,18 +9,21 @@ scripts.push(read('solo/index.html').match(/<script>([\s\S]*?)<\/script>/)[1]);
 
 function solo(count, saved = null) {
   const handlers = {};
+  const cues = [];
   const fields = {'player-count': count, total: 5, start: 5, startNeg: 5, difficulty: 'easy'};
   const app = {
     addEventListener(type, handler) { handlers[type] = handler; },
     querySelector() { return null; },
   };
   const context = createContext({
+    URL, location: new URL('https://target180.test/solo/'),
+    Target180Audio: {mount: () => ({cue: name => cues.push(name)}), button: () => ''},
     document: {getElementById: id => id === 'app' ? app : {value: fields[id]}},
     localStorage: {getItem: () => saved, setItem: (_, value) => { saved = value; }},
   });
   scripts.forEach(script => runInContext(script, context));
   return {
-    app,
+    app, cues,
     run: code => runInContext(code, context),
     click: act => handlers.click({target: {closest: () => ({dataset: {act}})}}),
     saved: () => saved,
@@ -43,6 +46,7 @@ for (const count of [2, 3, 4]) {
       assert.equal(game.run('s.plans.slice(1).every((plan,k)=>!validate(s,k+1,plan))'), true);
       game.run(`const auto${round}=decideBot(botView(s,0),'easy');priv.d=auto${round}.choice`);
       game.click('submitChoice');
+      assert.equal(game.cues.at(-1), 'operation');
       game.run(`priv.d=auto${round}.plan;for(const c of priv.d)if(c.t==='spy')c.used=spyAnswer(s,0,c);turnPanel='review'`);
       game.click('submitCards');
       if (round < 5) game.click('grant-submit');
