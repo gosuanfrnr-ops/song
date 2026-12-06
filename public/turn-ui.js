@@ -26,17 +26,47 @@
     </section>`;
   }
 
-  function board(values, selected) {
+  function aimLines(x, y, shots) {
+    return (shots === 2 ? [-1, 1] : [0]).map(offset => {
+      const start = 50 + offset * 1.8;
+      const end = x + offset * 1.25;
+      const line = `polygon(${start - .28}% 100%, ${start + .28}% 100%, ${end + .34}% ${y}%, ${end - .34}% ${y}%)`;
+      return `<span class="turn-aim-line" aria-hidden="true" style="--aim-line:${line}"></span>`;
+    }).join('');
+  }
+
+  function board(values, selected, aimShots = 0) {
+    const points = values.map((value, zone) => {
+      const angle = (zone + .5) * Math.PI / 10;
+      return {value, x: Number((50 - 43 * Math.cos(angle)).toFixed(2)), y: Number((92 - 72 * Math.sin(angle)).toFixed(2))};
+    });
+    const target = points[selected];
     return `<figure class="turn-board" aria-label="공용 현상금 보드">
       <div class="turn-board-arc" aria-hidden="true"></div>
-      <ol role="list">${values.map((value, zone) => {
-        const angle = (zone + .5) * Math.PI / 10;
-        return `<li class="turn-point${zone === selected ? ' turn-point-picked' : ''}${value === null ? ' turn-point-hidden' : value < 0 ? ' turn-point-negative' : ''}"
-          style="--x:${(50 - 43 * Math.cos(angle)).toFixed(2)}%;--y:${(92 - 72 * Math.sin(angle)).toFixed(2)}%">
+      ${target && aimShots ? aimLines(target.x, target.y, aimShots) : ''}
+      <ol role="list">${points.map(({value, x, y}, zone) => {
+        const picked = zone === selected;
+        return `<li class="turn-point${picked ? ' turn-point-picked' : ''}${value === null ? ' turn-point-hidden' : value < 0 ? ' turn-point-negative' : ''}"
+          style="--x:${x}%;--y:${y}%">
           <small>${zone + 1}번</small><b>${bountyText(value)}</b>
         </li>`;
       }).join('')}</ol>
     </figure>`;
+  }
+
+  function reloadPreview(values, selected, shots) {
+    if (shots !== 2) return '';
+    const value = values[selected];
+    let text = '같은 구역 현상금 ×2 · 공개 현상금이 +6 이상 또는 −6 이하이면 크랙';
+    if (value === null) text = `${selected + 1}번 · 시크릿 구역이라 합계와 크랙 여부를 알 수 없습니다.`;
+    if (Number.isInteger(value)) {
+      const total = value * 2;
+      const excess = Math.max(0, Math.abs(total) - 10);
+      const kept = Math.abs(total) - excess;
+      const [pos, neg] = total < 0 ? [excess, kept] : [kept, excess];
+      text = `${selected + 1}번 · ${signed(value)} × 2 = ${signed(total)} · ${excess ? `크랙 ${excess}개 전환` : '크랙 없음'} · 양수 ${pos}개 / 음수 ${neg}개`;
+    }
+    return `<p class="turn-reload-preview" aria-live="polite">${text}<small>공개 현상금 기준 · 작전 효과 적용 전</small></p>`;
   }
 
   function historyButton(available) {
@@ -244,5 +274,5 @@
     globalThis.addEventListener?.('blur', hide);
   }
 
-  globalThis.Target180Turn = {board, grantDesk, publicReport, categories, cardPage, dialog, show, enableBoardPeek, historyButton, roundHistory};
+  globalThis.Target180Turn = {board, reloadPreview, grantDesk, publicReport, categories, cardPage, dialog, show, enableBoardPeek, historyButton, roundHistory};
 })();

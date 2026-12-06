@@ -134,8 +134,12 @@ for (const size of [2, 3, 4]) {
           assert.match(player.history.innerHTML, /내 순점수와 카드/);
           assert.match(player.history.innerHTML, /시크릿/);
           player.history.close();
+          await player.click('zone', {z: '8'});
+          assert.equal((player.app.innerHTML.match(/class="turn-aim-line"/g) ?? []).length, 2);
+          assert.match(player.app.innerHTML, /시크릿 구역이라 합계와 크랙 여부를 알 수 없습니다/);
         }
         await player.click('zone', {z: String(i ? 1 : 0)});
+        if (round === 1) assert.equal((player.app.innerHTML.match(/class="turn-aim-line"/g) ?? []).length, 1);
         await player.click('shot');
         if (i === 0) assert.equal((await state(credentials.at(-1))).own.choice, null);
       }
@@ -145,9 +149,8 @@ for (const size of [2, 3, 4]) {
         assert.equal(current.own.choice.z, i ? 1 : 0);
         assert.equal(current.own.submitted, false);
         assert.equal(current.gm, undefined);
-        const mods = engine.Z(); mods[4] = 1;
         const bets = engine.Z(); bets[1] = 1;
-        const cards = round === 1 ? [{t:'bounty',mods},{t:'secret',z:8},{t:'positive',bets}] : [{t:'swap',z:2,to:3},{t:'reverse',z:5},{t:'counter',target:'vest',z:4}];
+        const cards = round === 1 ? [{t:'reload'},{t:'secret',z:8},{t:'positive',bets}] : [{t:'swap',z:2,to:3},{t:'reverse',z:5},{t:'counter',target:'vest',z:4}];
         if (round === 2 && i === 0) {
           await host.refresh();
           await host.click('card-category', {group:'action'});

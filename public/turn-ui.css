@@ -21,6 +21,22 @@
 }
 
 .turn-board ol { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; }
+.turn-aim-line {
+  position: absolute;
+  inset: 0;
+  clip-path: var(--aim-line);
+  background: linear-gradient(0deg, #d9a64a, #ffeab3 80%);
+  pointer-events: none;
+}
+.turn-reload-preview {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--gold);
+  background: #101a20;
+  color: #ffeab3;
+  font-variant-numeric: tabular-nums;
+}
+.turn-reload-preview small { display: block; }
 .turn-point {
   position: absolute;
   left: var(--x);

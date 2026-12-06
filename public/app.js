@@ -1,6 +1,6 @@
 import {CARDS,ACTION_TARGETS,TYPES,Z,cp,sum,isBet,available,validAlloc} from './engine.js';
-import './card-ui.js';
-import './turn-ui.js?v=round-history';
+import './card-ui.js?v=reload-aim';
+import './turn-ui.js?v=reload-aim';
 const operationCards = globalThis.Target180Cards;
 const turnUI = globalThis.Target180Turn;
 let tutorial = null;
@@ -100,8 +100,8 @@ function lobby(){
   return people()+shareUI()+`<div class="panel"><p>${guidance}</p>${state.me?.host?
     btn('start','경기 시작',waiting?'disabled':'','primary full'):'<p class="notice">방장의 시작을 기다리는 중</p>'}</div>`;
 }
-function boardPublic(){return state.board?`<div class="panel"><div class="row between"><h2 data-match-board tabindex="-1">공용 현상금</h2><small>? = ${individual()?'모든 참가자에게 은폐':'양 팀 모두 은폐'}</small></div>${turnUI.board(state.board,ownView()?.choice?.z??selected)}<div class="grid">${seats().map(i=>`<div class="${cl(i)}">${team(i)} · ${state.phase==='choice'?(state.choiceReady[i]?'격발 확정':'격발 대기'):(state.planReady[i]?'작전 확정':'작전 대기')}</div>`).join('')}</div></div>`:''}
-function choiceUI(o){if(!o)return '<div class="panel">공개판 · 비밀 격발 대기 중</div>';return `<div class="panel team${o.i}"><h2 class="${cl(o.i)}">${team(o.i)} · 격발 위치</h2>${chipDisplay(o)}<p class="muted">이번 사격 ${o.ammo}발 · 격발 확정 후 변경 불가</p>${o.choice?`<p class="notice">${o.choice.z+1}번 확정 · 상대를 기다립니다.</p>`:!canEdit()?'<p class="notice">전술대장이 격발을 선택합니다.</p>':`<div class="zonegrid">${state.board.map((v,i)=>btn('zone',`<small>${i+1}번</small>${v===null?'?':fmt(v)}`,`data-z="${i}"`,selected===i?'selected':'')).join('')}</div><hr>${btn('shot',selected<0?'격발 구역 선택':(selected+1)+'번 격발 확정',selected<0?'disabled':'','primary full')}`}</div>`}
+function boardPublic(){const own=ownView();return state.board?`<div class="panel"><div class="row between"><h2 data-match-board tabindex="-1">공용 현상금</h2><small>? = ${individual()?'모든 참가자에게 은폐':'양 팀 모두 은폐'}</small></div>${turnUI.board(state.board,own?.choice?.z??selected,state.phase==='choice'?own?.ammo:0)}<div class="grid">${seats().map(i=>`<div class="${cl(i)}">${team(i)} · ${state.phase==='choice'?(state.choiceReady[i]?'격발 확정':'격발 대기'):(state.planReady[i]?'작전 확정':'작전 대기')}</div>`).join('')}</div></div>`:''}
+function choiceUI(o){if(!o)return '<div class="panel">공개판 · 비밀 격발 대기 중</div>';return `<div class="panel team${o.i}"><h2 class="${cl(o.i)}">${team(o.i)} · 격발 위치</h2>${chipDisplay(o)}<p class="muted">이번 사격 ${o.ammo}발 · 격발 확정 후 변경 불가</p>${turnUI.reloadPreview(state.board,o.choice?.z??selected,o.ammo)}${o.choice?`<p class="notice">${o.choice.z+1}번 확정 · 상대를 기다립니다.</p>`:!canEdit()?'<p class="notice">전술대장이 격발을 선택합니다.</p>':`<div class="zonegrid">${state.board.map((v,i)=>btn('zone',`<small>${i+1}번</small>${v===null?'?':fmt(v)}`,`data-z="${i}"`,selected===i?'selected':'')).join('')}</div><hr>${btn('shot',selected<0?'격발 구역 선택':(selected+1)+'번 격발 확정',selected<0?'disabled':'','primary full')}`}</div>`}
 function allocUI(arr,kind,j,cap=3,abs=true,disabled=false){let n=arr.reduce((s,x)=>s+(abs?Math.abs(x):x),0);return `<div class="row between"><small>지정량 ${n}/${cap}</small>${btn('clear','초기화',`data-kind="${kind}" data-j="${j}" ${disabled?'disabled':''}`)}</div><div class="alloc">${arr.map((v,z)=>{let ok=delta=>!disabled&&(abs?n-Math.abs(v)+Math.abs(v+delta)<=cap:v+delta>=0&&n+delta<=cap);return `<div><small>${z+1}번 · ${state.board[z]===null?'?':fmt(state.board[z])}</small>${btn('alloc','+',`data-kind="${kind}" data-j="${j}" data-z="${z}" data-d="1" ${ok(1)?'':'disabled'}`)}<b class="${v>0?'good':v<0?'bad':''}">${fmt(v)}</b>${btn('alloc','−',`data-kind="${kind}" data-j="${j}" data-z="${z}" data-d="-1" ${ok(-1)?'':'disabled'}`)}</div>`}).join('')}</div>`}
 function fields(c,j,o) {
   let t=c.t,x='';
@@ -111,7 +111,7 @@ function fields(c,j,o) {
       <label for="card-${j}-target">조회할 작전카드</label>${select('target',[['','선택'],...ACTION_TARGETS.map(t=>[t,name(t)])],c.target,j)}
       ${btn('spy','즉시 조회 · 취소 불가',`data-j="${j}" ${Number.isInteger(c.r)&&ACTION_TARGETS.includes(c.target)?'':'disabled'}`,'primary full')}`;
   }
-  if(t==='reload')return '<p>다음 라운드에 같은 구역으로 2발을 격발합니다.</p>';
+  if(t==='reload')return '<p>다음 라운드에 같은 구역의 현상금을 ×2로 계산하고, 합계에 크랙을 한 번 적용합니다.</p><p>예: +8 × 2 = +16 → 양수 10개와 음수 6개.</p>';
 if(['reverse','swap','vest','secret','counter'].includes(t))x+=`<label>타겟 번호</label>${select('z',zones,c.z,j)}`;if(t==='swap')x+=`<label>교환 대상</label>${select('to',zones,c.to,j)}`;if(t==='counter')x+=`<label>저지할 카드</label>${select('target',[['','선택'],...TYPES.filter(t=>t!=='spy').map(t=>[t,name(t)])],c.target,j)}`;if(t==='bounty')x+=allocUI(c.mods,'mods',j);if(isBet(t))x+=allocUI(c.bets,'bets',j,Math.min(5,o.chips[t==='negative'?'neg':'pos']),false);return x}
 function cardLine(c){let x=name(c.t);if(c.r)x+=' · R'+c.r;if(c.z!==undefined)x+=' · '+(c.z+1)+'번';if(c.to!==undefined)x+=' ↔ '+(c.to+1)+'번';if(c.target)x+=' · '+name(c.target);if(c.locked)x+=' · '+(c.used?'사용':'미사용');if(c.mods)x+=' · '+allocText(c.mods);if(c.bets)x+=' · '+allocText(c.bets);return x}function allocText(a){return a.map((v,i)=>v?`${i+1}번 ${fmt(v)}`:'').filter(Boolean).join(' / ')||'없음'}
 function validCard(c){return c.t==='spy'?c.locked&&Number.isInteger(c.r)&&typeof c.used==='boolean':c.t==='bounty'?validAlloc(c.mods,1,3):c.t==='swap'?Number.isInteger(c.z)&&Number.isInteger(c.to)&&c.z!==c.to:c.t==='counter'?Number.isInteger(c.z)&&!!c.target:['reverse','vest','secret'].includes(c.t)?Number.isInteger(c.z):true}

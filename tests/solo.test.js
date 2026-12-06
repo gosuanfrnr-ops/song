@@ -81,3 +81,20 @@ test('free-for-all bets pay each opposing zone once and intel sees every opponen
   assert.equal(game.run("spyAnswer(s,2,{r:1,target:'reverse'})"), false);
   assert.equal(game.run('winnerText([{pos:1,neg:0},{pos:4,neg:1},{pos:3,neg:0},{pos:2,neg:1}])'), '공동 1위 · BLUE / GREEN');
 });
+
+test('loaded solo aim shows two lines and the signed chip conversion for one target', () => {
+  const game = solo(2);
+  game.run(`
+    s=fresh(2,5,[5,8,-8,1,1,1,1,1,1,1]);s.phase='choice';s.round=2;
+    s.history=[{plans:[[],[]],effective:[[{t:'reload'}],[{t:'secret',z:3}]]}];
+    priv={i:0,d:{z:0,grant:Z()}};render();
+  `);
+  assert.equal((game.app.innerHTML.match(/class="turn-aim-line"/g) ?? []).length, 2);
+  assert.match(game.app.innerHTML, /\+5 × 2 = \+10 · 크랙 없음 · 양수 10개 \/ 음수 0개/);
+  game.run('priv.d.z=1;render()');
+  assert.match(game.app.innerHTML, /\+8 × 2 = \+16 · 크랙 6개 전환 · 양수 10개 \/ 음수 6개/);
+  game.run('priv.d.z=2;render()');
+  assert.match(game.app.innerHTML, /-8 × 2 = -16 · 크랙 6개 전환 · 양수 6개 \/ 음수 10개/);
+  game.run('priv.d.z=3;render()');
+  assert.match(game.app.innerHTML, /시크릿 구역이라 합계와 크랙 여부를 알 수 없습니다/);
+});
