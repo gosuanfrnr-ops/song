@@ -1,0 +1,289 @@
+import {
+  stocks, accounts, gestures, perks, totalRounds, startCash, trustPerRound,
+  createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
+} from './engine.js';
+
+const app=document.querySelector('#market');
+const url=new URL(location.href);
+const code=(url.searchParams.get('room')||'').toUpperCase();
+const online=url.searchParams.get('mode')==='online'||Boolean(code);
+const invite=url.hash.slice(1);
+const practiceKey='signal-market-practice-v1';
+const keyName=id=>'signal-market-room-'+id;
+const read=key=>{try{return localStorage.getItem(key)}catch{return null}};
+const save=(key,value)=>{try{localStorage.setItem(key,value)}catch{}};
+const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const money=n=>n.toLocaleString('ko-KR');
+const signed=n=>(n>0?'+':'')+String(n);
+const color=n=>n>0?'up':n<0?'down':'flat';
+const steps={trade:'거래',action:'행동',result:'시세 공개',end:'최종 정산'};
+let game=null, view=null, busy=false, error='', phaseKey='', revision=0, socket=null;
+let orders=emptyOrders(), actions=emptyActions(), kind='', account=0;
+let key=read(keyName(code));
+try { if(!online&&url.searchParams.get('mode')==='practice')game=JSON.parse(read(practiceKey)); } catch {}
+
+function button(act,label,attrs='',style=''){
+  return `<button type="button" class="${style}" data-act="${act}" ${attrs}>${label}</button>`;
+}
+
+function countOptions(){
+  return Array.from({length:10},(_,i)=>`<option value="${i+1}"${i===3?' selected':''}>${i+1}명</option>`).join('');
+}
+
+function primer(){
+  return `<div class="rule-note"><details><summary>게임 규칙</summary>
+    <p>뉴스를 보고 종목을 거래합니다. 주문과 신뢰도 거래를 확정한 뒤 행동으로 게시물 계정에 영향을 주세요. 라운드 끝에 종목별 등락률이 발표됩니다.</p>
+    <p>SGJ 보도는 신뢰도 100%입니다. 네 계정은 한 경기 동안 같은 운영자가 쓰며 신뢰도는 비공개입니다. 낮은 신뢰도의 글은 무시되거나 반대 방향으로 시장을 움직일 수 있습니다.</p>
+    <p>라운드마다 신뢰 게이지 +${trustPerRound}점. 남긴 점수는 이월됩니다. 신뢰도가 100%를 넘으면 101%가 1%로 돌아가는 크랙이 발생합니다.</p>
+    <p>거래 턴에 계정 하나를 골라 신뢰도 매수 ${perks.boost.price}원 또는 신뢰도 동결 ${perks.freeze.price}원을 쓸 수 있습니다. 동결은 해당 라운드의 행동과 자연 변동을 막습니다.</p>
+    <p>시작 현금 ${money(startCash)}원. 10라운드 종료 시 현금과 주식 평가액의 합을 비교합니다.</p>
+  </details></div>`;
+}
+
+function entry(){
+  const mode=url.searchParams.get('mode');
+  if(!mode&&!code){
+    return `<section class="market-entry">
+      <div class="entry-intro"><h1>시그널 마켓</h1><p>뉴스를 읽고, 주문을 내고, 시장의 반응을 확인하세요.</p></div>
+      <div class="entry-modes">
+        <a href="?mode=practice"><b>봇전 연습</b><span>혼자 또는 봇과 1~10인</span></a>
+        <a href="?mode=online"><b>온라인</b><span>초대 링크로 1~10인</span></a>
+      </div>
+    </section>${primer()}`;
+  }
+  const fields=code?'':`<label>참가 인원<select name="size">${countOptions()}</select></label>`;
+  return `<section class="market-entry form-entry"><a href="/stock/">‹ 모드 선택</a>
+    <h1>${code?'초대받은 방':online?'온라인 방 만들기':'봇전 연습'}</h1>
+    <form data-form="${code?'join':online?'create':'practice'}">
+      <label>이름<input name="name" maxlength="24" required value="${online?'':'나'}" autocomplete="nickname"></label>${fields}
+      ${code?`<p>방 코드 ${esc(code)}</p>`:''}
+      <button class="primary">${code?'입장':online?'방 만들기':'연습 시작'}</button>
+    </form>
+    ${!online&&read(practiceKey)?button('resume','저장된 연습 이어하기'):''}
+  </section>${primer()}`;
+}
+
+function lobby(){
+  return `<section class="market-entry form-entry"><h1>온라인 대기실</h1>
+    <p>방 ${view.code} · ${view.names.length}/${view.capacity}명</p>
+    <ol class="room-names">${view.names.map((name,i)=>`<li>${esc(name)}${i===0?' · 방장':''}</li>`).join('')}</ol>
+    ${view.host?`<label>초대 링크<input id="market-invite" readonly value="${esc(location.origin+'/stock/?mode=online&room='+view.code+'#'+view.invite)}"></label>
+      <div class="inline-actions">${button('copy','초대 링크 복사')}${button('start','경기 시작',view.names.length===view.capacity?'':'disabled','primary')}</div>`:'<p>방장의 시작을 기다리는 중</p>'}
+  </section>`;
+}
+
+function broadcast(){
+  return `<section class="market-broadcast" aria-labelledby="sgj-title">
+    <div class="broadcast-top"><strong id="sgj-title">SGJ</strong><span>신뢰도 100%</span></div>
+    <div class="broadcast-caption"><small>시장 뉴스 · R${view.round}</small><h2>${esc(view.broadcast.title)}</h2></div>
+  </section>`;
+}
+
+function social(){
+  const editable=view.phase==='action'&&!view.players[view.own.i].ready;
+  const left=view.own.gauge-actionCost(actions);
+  return `<section class="social-section"><div class="section-title"><h2>시장 피드</h2>${view.phase==='action'?`<span class="gauge">남은 신뢰 게이지 <b>${left}점</b></span>`:''}</div>
+    <div class="social-grid">${view.posts.map((post,i)=>{
+      const info=accounts[post.account];
+      return `<article class="social-card ${info.color}">
+        <div class="social-thumb" aria-hidden="true"><b>${info.icon}</b><span>${stocks[post.symbol].symbol}</span></div>
+        <div class="social-body"><div class="account"><b>${info.platform}</b><span>${info.handle}</span></div>
+        <h3>${esc(post.title)}</h3><p>${esc(post.caption)}</p>
+        ${view.frozen[i]?'<span class="frozen">이번 라운드 동결</span>':''}
+        ${editable&&!view.frozen[i]?`<div class="gesture-grid">${gestures.map((g,j)=>button('gesture',
+          `${g.label} <b>${signed(g.points)}%p</b>${actions[i][j]?` <small>×${actions[i][j]}</small>`:''}`,
+          `data-i="${i}" data-j="${j}" ${left<Math.abs(g.points)?'disabled':''}`)).join('')}</div>
+          ${actions[i].some(Boolean)?button('clear-gesture','이 계정 배분 취소',`data-i="${i}"`,'quiet'):''}`:''}
+        </div>
+      </article>`;
+    }).join('')}</div>
+    ${editable?`<div class="round-control"><span>남은 게이지는 다음 라운드로 이월됩니다.</span>${button('influence','행동 확정','','primary')}</div>`:''}
+  </section>`;
+}
+
+function quote(nextOrders=orders,nextKind=kind,nextAccount=account){
+  return tradeQuote(view.own.cash,view.own.shares,view.prices,nextOrders,nextKind?{kind:nextKind,account:nextAccount}:null);
+}
+
+function canOrder(i, delta){
+  const next=orders.slice();next[i]+=delta;
+  try{quote(next);return true}catch{return false}
+}
+
+function marketTable(){
+  const own=view.own, editing=view.phase==='trade'&&!view.players[own.i].ready;
+  const previous=view.history.at(-1);
+  return `<section class="market-panel"><div class="section-title"><h2>${['result','end'].includes(view.phase)?'공개 시세':'종목과 내 주문'}</h2>
+    <span>${editing?`확정 후 현금 <b>${money(quote().cash)}원</b>`:'내 보유 수량'}</span></div>
+    <table class="stock-table"><thead><tr><th scope="col">종목</th><th scope="col">가격 / 등락</th><th scope="col">보유</th>${editing?'<th scope="col">주문</th>':''}</tr></thead>
+    <tbody>${stocks.map((stock,i)=>{
+      const change=previous?.changes[i];
+      return `<tr><th scope="row"><b>${stock.name}</b><small>${stock.symbol} · ${stock.industry}</small></th>
+      <td><b>${money(view.prices[i])}원</b><small class="${color(change)}">${change===undefined?'기준가':signed(change)+'%'}</small></td>
+      <td>${own.shares[i]}주</td>
+      ${editing?`<td><div class="stepper">${button('order','−',`data-i="${i}" data-d="-1" aria-label="${stock.name} 매도 1주" ${canOrder(i,-1)?'':'disabled'}`)}
+        <output>${signed(orders[i])}</output>${button('order','+',`data-i="${i}" data-d="1" aria-label="${stock.name} 매수 1주" ${canOrder(i,1)?'':'disabled'}`)}</div></td>`:''}
+      </tr>`;
+    }).join('')}</tbody></table>
+    ${editing?`<div class="perk-fields">
+      <label>유료 행동<select id="perk-kind"><option value="">사용 안 함</option>${Object.entries(perks).map(([name,p])=>
+        `<option value="${name}"${kind===name?' selected':''}>${p.label} · ${p.price}원</option>`).join('')}</select></label>
+      ${kind?`<label>대상 계정<select id="perk-account">${accounts.map((a,i)=>`<option value="${i}"${i===account?' selected':''}>${a.handle}</option>`).join('')}</select></label>
+        <small>${perks[kind].description}</small>`:''}
+    </div><div class="round-control"><span>+ 매수 · − 매도</span>${button('trade','거래 확정','','primary')}</div>`:''}
+  </section>`;
+}
+
+function results(){
+  if(view.phase==='end'){
+    return `<section class="market-panel leaderboard"><h2>최종 자산 순위</h2><ol>
+      ${view.ranking.map(p=>{
+        const rank=view.ranking.findIndex(other=>other.worth===p.worth)+1;
+        const tied=view.ranking.filter(other=>other.worth===p.worth).length>1;
+        return `<li><b>${tied?'공동 ':''}${rank}위 · ${esc(p.name)}</b><span>${money(p.worth)}원</span></li>`;
+      }).join('')}
+    </ol><a href="/stock/">새 게임</a></section>`;
+  }
+  if(view.phase==='result'){
+    return `<div class="round-control"><span>R${view.round} 종가 공개</span>${view.host?button('next','다음 라운드','','primary'):'<b>방장이 다음 라운드를 열기를 기다리는 중</b>'}</div>`;
+  }
+  if(view.players[view.own.i].ready){
+    return `<p class="waiting">제출 완료 · ${view.players.filter(p=>p.ready).length}/${view.players.length}명 준비</p>`;
+  }
+  return '';
+}
+
+function history(){
+  if(!view.history.length)return '';
+  return `<details class="market-panel market-history"><summary>지난 시세 기록</summary>
+    ${view.history.slice().reverse().map(h=>`<div><b>R${h.round}</b><span>${stocks.map((stock,i)=>`<span class="${color(h.changes[i])}">${stock.symbol} ${signed(h.changes[i])}%</span>`).join(' ')}</span></div>`).join('')}
+  </details>`;
+}
+
+function render(){
+  const status='<p id="market-status" role="status" aria-live="polite">'+esc(error)+'</p>';
+  if(!view){app.innerHTML=entry()+status;return}
+  if(view.phase==='lobby'){app.innerHTML=lobby()+status;return}
+  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${totalRounds}</b><span>${steps[view.phase]}</span></div>
+    <div><span>현금 <b>${money(view.own.cash)}원</b></span><span>총 자산 <b>${money(view.own.worth)}원</b></span></div>
+  </div>${results()}${broadcast()}${social()}${marketTable()}${history()}${primer()}${status}`;
+}
+
+function useView(next){
+  if(online&&next.revision<revision)return;
+  revision=next.revision||0;
+  const stage=next.round+':'+next.phase;
+  if(stage!==phaseKey){orders=emptyOrders();actions=emptyActions();kind='';account=0;phaseKey=stage}
+  view=next;
+  render();
+}
+
+function updateLocal(){
+  save(practiceKey,JSON.stringify(game));
+  useView({...marketView(game,0),host:true});
+}
+
+const endpoint=name=>'/api/market/room/'+code+'/'+name;
+async function request(path, input){
+  const headers=key?{'x-room-key':key}:{};
+  if(input!==undefined)headers['content-type']='application/json';
+  const response=await fetch(path,{method:input===undefined?'GET':'POST',headers,
+    body:input===undefined?undefined:JSON.stringify(input),cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||'연결 오류');
+  return data;
+}
+
+function enter({code:room,key:credential}){
+  save(keyName(room),credential);
+  location.assign('/stock/?mode=online&room='+room);
+}
+
+async function refresh(){
+  if(busy||document.hidden)return;
+  try{
+    const next=await request(endpoint('state'));
+    if(!view||next.revision>revision)useView(next);
+  }catch(e){error=e.message;render()}
+}
+
+function connect(){
+  if(socket&&socket.readyState<2)return;
+  const target=new URL(endpoint('ws'),location.href);
+  target.protocol=target.protocol==='https:'?'wss:':'ws:';
+  socket=new WebSocket(target);
+  socket.addEventListener('message',()=>refresh());
+  socket.addEventListener('close',()=>{if(view?.phase!=='end')setTimeout(connect,3500)});
+}
+
+async function submit(action,data={}){
+  const payload={action,round:view.round,phase:view.phase,...data};
+  if(online)useView(await request(endpoint('action'),payload));
+  else {marketAction(game,0,payload);playBots(game);updateLocal()}
+}
+
+app.addEventListener('submit',async event=>{
+  const mode=event.target.dataset.form;
+  if(!mode)return;
+  event.preventDefault();
+  if(busy)return;
+  busy=true;error='';
+  try{
+    const data=new FormData(event.target),name=String(data.get('name')).trim(),size=Number(data.get('size'));
+    if(!name)throw Error('이름을 입력하세요.');
+    if(mode==='practice'){
+      if(game&&!confirm('저장된 연습 경기를 새 경기로 바꿀까요?'))return;
+      phaseKey='';
+      game=createMarket([name,...Array.from({length:size-1},(_,i)=>'봇 '+(i+1))]);
+      playBots(game);updateLocal();
+    }else if(mode==='create')enter(await request('/api/market/create',{name,size}));
+    else enter(await request(endpoint('join'),{name,invite}));
+  }catch(e){error=e.message;render()}finally{busy=false}
+});
+
+app.addEventListener('change',event=>{
+  if(!view||view.phase!=='trade')return;
+  if(event.target.id==='perk-kind'){
+    try{quote(orders,event.target.value);kind=event.target.value;error=''}
+    catch(e){error=e.message}
+    render();
+  }else if(event.target.id==='perk-account'){account=Number(event.target.value)}
+});
+
+app.addEventListener('click',async event=>{
+  const button=event.target.closest('button[data-act]');
+  if(!button||button.disabled||busy)return;
+  const {act}=button.dataset,i=Number(button.dataset.i),j=Number(button.dataset.j);
+  error='';busy=true;
+  try{
+    if(act==='resume'){
+      if(game)updateLocal();
+    }else if(act==='copy'){
+      const input=app.querySelector('#market-invite');
+      input.select();await navigator.clipboard.writeText(input.value);error='초대 링크를 복사했습니다.';render();
+    }else if(act==='order'){
+      const d=Number(button.dataset.d);
+      if(canOrder(i,d))orders[i]+=d;
+      render();
+    }else if(act==='gesture'){
+      if(actionCost(actions)+Math.abs(gestures[j].points)<=view.own.gauge&&!view.frozen[i])actions[i][j]++;
+      render();
+    }else if(act==='clear-gesture'){actions[i].fill(0);render()}
+    else if(act==='trade')await submit(act,{orders,perk:kind?{kind,account}:null});
+    else if(act==='influence')await submit(act,{actions});
+    else await submit(act);
+  }catch(e){error=e.message;render()}finally{
+    busy=false;
+    if(event.detail===0&&['order','gesture'].includes(act)){
+      const selector=act==='order'?`[data-d="${button.dataset.d}"]`:`[data-j="${j}"]`;
+      app.querySelector(`[data-act="${act}"][data-i="${i}"]${selector}:not(:disabled)`)?.focus({preventScroll:true});
+    }
+  }
+});
+
+render();
+if(online&&/^[A-F0-9]{12}$/.test(code)&&key){
+  refresh();connect();
+  setInterval(()=>{if(view?.phase!=='end')refresh()},8000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+}

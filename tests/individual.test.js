@@ -80,7 +80,10 @@ function client(path, fetch, storage = new Map()) {
 
 test('home links to local and online individual modes', async () => {
   const fetch = workerFetch();
-  const home = client('/', fetch);
+  const selection = await fetch('/').then(r => r.text());
+  assert.match(selection, /href="\/target180\/"/);
+  assert.match(selection, /href="\/stock\/"/);
+  const home = client('/target180/', fetch);
   assert.match(home.app.innerHTML, /href="\/individual\/"[\s\S]*?<strong>개인전<\/strong>/);
   const modes = await fetch('/individual/').then(r => r.text());
   assert.match(modes, /href="\/solo\/"[\s\S]*?연습 모드[\s\S]*?봇전/);

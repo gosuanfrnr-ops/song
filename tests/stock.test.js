@@ -1,0 +1,169 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createContext,runInContext} from 'node:vm';
+import worker,{GameRoom} from '../src/index.js';
+import * as market from '../public/stock/engine.js';
+
+const {accounts,stocks,createMarket,changeTrust,emptyOrders,emptyActions,marketAction,marketView,playBots,postMove,totalRounds}=market;
+const step=(game,i,action,data={},rng)=>marketAction(game,i,{action,...data,round:game.round,phase:game.phase},rng);
+const seed=()=>{
+  let state=5617;
+  return ()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
+};
+
+test('market has independent stocks and credibility can suppress or reverse an unverified signal',()=>{
+  assert.equal(stocks.length,7);
+  assert.equal(accounts.length,4);
+  assert.equal(changeTrust(99,2),1);
+  assert.equal(changeTrust(99,1),100);
+  assert.equal(changeTrust(2,-20),1);
+  assert.equal(postMove(5,-1,12,.9),0);
+  assert.ok(postMove(5,-1,12,.01)>12);
+  assert.ok(Math.abs(postMove(40,1,12,.4))<Math.abs(postMove(80,1,12,.4)));
+  const rng=()=>.5,game=createMarket(['나'],rng);
+  game.broadcast={symbol:0,direction:1,impact:10};
+  game.posts=accounts.map((_,i)=>({symbol:0,account:i,direction:1,impact:0,roll:.5}));
+  const before=game.prices.slice();
+  step(game,0,'trade',{orders:emptyOrders()},rng);
+  step(game,0,'influence',{actions:emptyActions()},rng);
+  assert.equal(game.prices[0],154);
+  assert.deepEqual(game.prices.slice(1),before.slice(1));
+});
+
+test('cash, frozen accounts and carry-over are validated before changing a player',()=>{
+  const rng=()=>.5,game=createMarket(['A','B'],rng);
+  game.trusts[1]=99;
+  assert.throws(()=>step(game,0,'trade',{orders:[8,0,0,0,0,0,0]},rng),/잔액/);
+  assert.equal(game.players[0].cash,1000);
+  const orders=emptyOrders();
+  orders[0]=2;
+  step(game,0,'trade',{orders,perk:{kind:'freeze',account:0}},rng);
+  step(game,1,'trade',{orders:emptyOrders(),perk:{kind:'boost',account:1}},rng);
+  assert.equal(game.players[0].cash,570);
+  assert.equal(game.frozen[0],true);
+  const actions=emptyActions();
+  actions[0][0]=1;
+  assert.throws(()=>step(game,0,'influence',{actions},rng),/동결/);
+  assert.equal(game.players[0].gauge,10);
+  actions[0][0]=0;
+  actions[1][1]=1;
+  actions[2][2]=1;
+  step(game,0,'influence',{actions},rng);
+  step(game,1,'influence',{actions:emptyActions()},rng);
+  assert.equal(game.trusts[0],51);
+  assert.equal(game.trusts[1],6);
+  step(game,0,'next',{},rng);
+  assert.equal(game.players[0].gauge,17);
+  assert.equal(game.players[1].gauge,20);
+});
+
+test('solo and bot practice complete all ten rounds with 1 through 10 seats',()=>{
+  for(let size=1;size<=10;size++){
+    const rng=seed();
+    const game=createMarket(Array.from({length:size},(_,i)=>'Player '+i),rng);
+    for(let r=1;r<=totalRounds;r++){
+      playBots(game,rng);
+      step(game,0,'trade',{orders:emptyOrders()},rng);
+      playBots(game,rng);
+      step(game,0,'influence',{actions:emptyActions()},rng);
+      assert.equal(game.history.length,r);
+      if(r<totalRounds)step(game,0,'next',{},rng);
+    }
+    const result=marketView(game,0);
+    assert.equal(result.ranking.length,size);
+    assert.equal(result.own.gauge,100);
+    assert.ok(result.ranking.every((p,i)=>i===0||p.worth<=result.ranking[i-1].worth));
+  }
+});
+
+function apiFixture(){
+  const rooms=new Map();
+  const env={ROOMS:{
+    idFromName:id=>id,
+    get(id){
+      if(!rooms.has(id)){
+        const data=new Map();
+        rooms.set(id,new GameRoom({storage:{
+          get:async key=>structuredClone(data.get(key)),
+          put:async(key,value)=>data.set(key,structuredClone(value)),
+        },getWebSockets:()=>[]}));
+      }
+      return rooms.get(id);
+    },
+  }};
+  return async(path,{key,input,status=200}={})=>{
+    const res=await worker.fetch(new Request('https://game.test'+path,{
+      method:input?'POST':'GET',headers:key?{'x-room-key':key}:{},body:input?JSON.stringify(input):undefined,
+    }),env);
+    const data=await res.json();
+    assert.equal(res.status,status,data.error);
+    return data;
+  };
+}
+
+for(const size of [1,10])test(`online market runs 10 rounds for ${size} seat(s) with hidden credibility`,async()=>{
+  const api=apiFixture(),host=await api('/api/market/create',{input:{name:'Host',size},status:201});
+  const path='/api/market/room/'+host.code;
+  const view=key=>api(path+'/state',{key});
+  const lobby=await view(host.key);
+  assert.equal(lobby.phase,'lobby');
+  await api(path+'/state',{status:403});
+  const keys=[host.key];
+  if(size>1)await api(path+'/action',{key:host.key,input:{action:'start'},status:409});
+  for(let i=1;i<size;i++){
+    const person=await api(path+'/join',{input:{name:'Friend '+i,invite:lobby.invite}});
+    keys.push(person.key);
+    assert.equal((await view(person.key)).invite,undefined);
+  }
+  const go=(key,action,round,phase,data={})=>api(path+'/action',{key,input:{action,round,phase,...data}});
+  const started=await go(host.key,'start');
+  assert.equal(started.phase,'trade');
+  for(let round=1;round<=10;round++){
+    const published=await view(keys.at(-1));
+    assert.equal(published.round,round);
+    assert.equal(published.trusts,undefined);
+    assert.deepEqual(Object.keys(published.broadcast).sort(),['symbol','title']);
+    for(const post of published.posts)assert.deepEqual(Object.keys(post).sort(),['account','caption','symbol','title']);
+    for(const p of published.players)assert.deepEqual(Object.keys(p).sort(),['i','name','ready']);
+    await Promise.all(keys.map(key=>go(key,'trade',round,'trade',{orders:emptyOrders()})));
+    await Promise.all(keys.map(key=>go(key,'influence',round,'action',{actions:emptyActions()})));
+    const results=await view(host.key);
+    assert.equal(results.history.at(-1).changes.length,7);
+    assert.equal(results.history.length,round);
+    if(round<10){
+      assert.equal(results.phase,'result');
+      await go(host.key,'next',round,'result');
+    }else{
+      assert.equal(results.phase,'end');
+      assert.equal(results.ranking.length,size);
+      assert.equal(results.own.gauge,100);
+    }
+  }
+});
+
+test('practice UI opens the news, confirms a trade and spends the action gauge',async()=>{
+  const code=readFileSync(new URL('../public/stock/app.js',import.meta.url),'utf8').replace(/^import \{[\s\S]*?\} from '.\/engine\.js';\r?\n/,'');
+  const handlers={},saved=new Map(),app={addEventListener(event,handler){handlers[event]=handler},querySelector(){return null}};
+  const context=createContext({...market,URL,location:new URL('https://game.test/stock/?mode=practice'),
+    document:{querySelector:()=>app},localStorage:{getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)},
+    FormData:class{constructor(fields){this.fields=fields}get(name){return this.fields[name]}},
+  });
+  runInContext(code,context);
+  assert.match(app.innerHTML,/봇전 연습/);
+  await handlers.submit({target:{dataset:{form:'practice'},name:'나',size:'4'},preventDefault(){}});
+  assert.match(app.innerHTML,/SGJ/);
+  assert.match(app.innerHTML,/신뢰도 100%/);
+  const click=(act,data)=>handlers.click({target:{closest:()=>({dataset:{act,...data}})}});
+  await click('order',{i:'0',d:'1'});
+  await click('trade');
+  assert.match(app.innerHTML,/남은 신뢰 게이지 <b>10점/);
+  await click('gesture',{i:'0',j:'1'});
+  assert.match(app.innerHTML,/남은 신뢰 게이지 <b>8점/);
+  await click('influence');
+  assert.match(app.innerHTML,/R1 종가 공개/);
+  assert.match(app.innerHTML,/공개 시세/);
+  await click('next');
+  assert.match(app.innerHTML,/R2 \/ 10/);
+  assert.equal(JSON.parse(saved.get('signal-market-practice-v1')).players[0].gauge,18);
+});

@@ -267,7 +267,7 @@ app.addEventListener('click',async e=>{let b=e.target.closest('[data-act]');if(!
  }
  if(a==='alloc'||a==='clear'){updateDraft((d,o)=>{let kind=b.dataset.kind,arr=d.cards[j][kind];if(a==='clear')arr.fill(0);else{let copy=arr.slice();copy[z]+=+b.dataset.d;let cap=kind==='bets'?Math.min(5,o.chips[d.cards[j].t==='negative'?'neg':'pos']):3;let ok=kind==='bets'?copy.every(x=>x>=0)&&sum(copy)<=cap:validAlloc(copy,0,cap);if(ok)arr[z]=copy[z]}});return}let o=ownView(),d=getD(o);if(a==='spy'){const c=d.cards[j];if(!confirm('염탐 조회 후에는 취소할 수 없습니다.'))return;saveD(o,d);await action('spy',{id:c.id,r:c.r,target:c.target});return}if(a==='draft'){saveD(o,d);if(await action('draft',{cards:d.cards,grant:d.grant}))note('같은 팀에 초안을 공유했습니다.');return}if(a==='plan'){if(turnPanel!=='review'||!validDraft(o,d))return;if(state.round<state.total){grantZone=-1;turnPanel='grant';render();app.querySelector('#grant-title')?.focus();}else{saveD(o,d);await action('plan',{cards:d.cards,grant:d.grant});}return}
  }catch(x){note(x.message,true)}});
-if(path==='/')home();else if(path==='/tutorial'){
+if(path==='/target180')home();else if(path==='/tutorial'){
   import('./tutorial/app.js?v=settlement-board').then(({createTutorial})=>{
     tutorial=createTutorial($('#lesson-dialog'),$('#lesson-help'));
     useState(tutorial.practice.view());

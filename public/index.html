@@ -4,12 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>TARGET 180° ONLINE</title>
-  <link rel="stylesheet" href="/style.css?v=game-audio">
+  <title>게임 로비</title>
+  <link rel="stylesheet" href="/lobby.css">
 </head>
-<body class="home-page">
-  <main id="app" class="home"><p>불러오는 중...</p></main>
-  <div id="status" role="status" aria-live="polite"></div>
-  <script type="module" src="/app.js?v=game-audio"></script>
+<body>
+  <main class="lobby">
+    <h1>게임 로비</h1>
+    <nav aria-label="게임 선택">
+      <a class="lobby-card target" href="/target180/">
+        <div><strong>TARGET 180°</strong><span>작전 카드 전략 게임</span></div><i aria-hidden="true">→</i>
+      </a>
+      <a class="lobby-card market" href="/stock/">
+        <div><strong>시그널 마켓</strong><span>뉴스와 소문으로 움직이는 주식 게임</span></div><i aria-hidden="true">→</i>
+      </a>
+    </nav>
+  </main>
 </body>
 </html>
