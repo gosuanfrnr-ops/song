@@ -1,6 +1,10 @@
 import {createMarket, marketAction, playBots, emptyOrders, emptyActions, totalRounds} from '../public/stock/engine.js';
 import {intelLimit, tipCandidates} from '../public/stock/market-tips.js';
 
+import {stockFeeds,channels} from '../public/stock/sns-editorial.js';
+import {idlePosts,sceneImage} from '../public/stock/feed-scenes.js';
+import {postReplies} from '../public/stock/replies.js';
+
 const samples=Number(process.argv[2]??250);
 const sizes=process.argv[3]?.split(',').map(Number)??[1,4,10];
 const percent=(part,total)=>Number((100*part/total).toFixed(2));
@@ -12,12 +16,15 @@ for(const size of sizes){
   const media={}, events={}, target=Array(6).fill(0), cracks={upper:0,lower:0}, tipTypes={};
   const bands=Array.from({length:3},()=>({opportunities:0,up:0,down:0}));
   const moves=[];
+  const observed=new Set();
+  let stockPosts=0,idleCount=0,recentRepeats=0;
   let exposureCount=0, consecutive=0, repeated=0, tipCount=0, sameFamily=0, sameSpotlight=0, identicalSources=0;
   for(let seed=1;seed<=samples;seed++){
     const rng=rngFor(seed*6337+size*2199);
     const game=createMarket(Array.from({length:size},(_,i)=>`Player ${i}`),rng);
     const names=game.owners.map(owner=>owner.handle);
     let lastEvent=null;
+    const seenRounds=[];
     for(let round=1;round<=totalRounds;round++){
       const {broadcast}=game;
       const {media:{name,kind},cause}=broadcast;
@@ -36,11 +43,33 @@ for(const size of sizes){
         if(lastEvent?.account===cause.account&&round-lastEvent.round<4)repeated++;
         lastEvent={round,account:cause.account};
       }
+      const seenThisRound=[];
+      for(const post of game.posts){
+        const {symbol,account,eventId,title,caption,direction,impact}=post;
+        const image=sceneImage(post);
+        if(!image.alt||!title||!caption)throw Error('Post without image or copy');
+        if(symbol===null&&(direction!==0||impact!==0))throw Error('Off-topic post affects a stock');
+        if(eventId?.startsWith('idle-')){
+          idleCount++;
+          if(!idlePosts[account].some(event=>event.eventId===eventId&&event.title===title))throw Error('Unknown idle post');
+        }
+        if(symbol!==null){
+          const event=stockFeeds[symbol][channels[account]].find(record=>record.eventId===eventId);
+          if(!event||event.direction!==direction||event.impact!==impact||event.scene!==post.scene||event.title!==title||
+             event.responses.join('|')!==postReplies(post,round).map(reply=>reply.text).join('|'))throw Error('Inconsistent stock event');
+          stockPosts++;
+          observed.add(eventId+':'+account);
+          if(seenRounds.slice(-3).some(ids=>ids.includes(eventId)))recentRepeats++;
+          seenThisRound.push(eventId);
+          if(process.env.MARKET_SAMPLE==='1'&&seed===1&&round<=3)console.error(JSON.stringify({
+            size,round,account,eventId,title,caption,scene:image.alt,responses:event.responses,
+          }));
+        }
+      }
+      seenRounds.push(seenThisRound);
       playBots(game,rng);
       act(game,'trade',{orders:emptyOrders()},rng);
       act(game,'endTrade',{},rng);
-      playBots(game,rng);
-      act(game,'readIntel',{source:'paper'},rng);
       playBots(game,rng);
       const actions=emptyActions();
       const account=Math.floor(rng()*6);
@@ -52,12 +81,12 @@ for(const size of sizes){
       }
       const result=game.history.at(-1);
       moves.push(...result.changes.map(Math.abs));
-      const {tipPackets,trustSnapshot}=result.intel;
-      const previous=game.history.at(-2)?.intel?.trustSnapshot;
+      const {trustSnapshot,tips}=result;
+      const previous=game.history.at(-2)?.trustSnapshot;
       const candidates=new Map(tipCandidates(trustSnapshot,previous,names).map(item=>[item.text,item]));
-      if(tipPackets.length!==3)throw Error('Missing sources');
-      if(new Set(tipPackets.map(packet=>packet.keys.slice().sort().join('|'))).size!==3)identicalSources++;
-      for(const {tips} of tipPackets){
+      const skip=[3,6,9].includes(round);
+      if(skip!==!tips||game.phase!==(skip?'result':'tip'))throw Error('Wrong tip phase');
+      if(tips){
         if(tips.length!==intelLimit(size))throw Error('Wrong number of tips');
         const seen=new Set(), groups=new Set();
         for(const message of tips){
@@ -71,7 +100,8 @@ for(const size of sizes){
           tipCount++;
         }
       }
-      if(round<totalRounds)act(game,'next',{},rng);
+      if(skip)act(game,'next',{},rng);
+      else {playBots(game,rng);act(game,'ackTip',{},rng)}
     }
   }
   moves.sort((a,b)=>a-b);
@@ -79,6 +109,7 @@ for(const size of sizes){
     media,target,consecutive,repeated,cracks,trustBands:bands.map(({opportunities,up,down},i)=>
       ({range:['0–24','25–49','50–100'][i],opportunities,up:percent(up,opportunities),down:percent(down,opportunities)})),
     stock:{flat:percent(moves.filter(n=>n===0).length,moves.length),p95:moves[Math.floor(.95*moves.length)],max:moves.at(-1)},
+    feed:{stockPosts,idleCount,observed:observed.size,recentRepeats},
     tips:{count:tipCount,types:tipTypes,repeatFamily:sameFamily,overlap:sameSpotlight,identicalSources}};
   console.log(JSON.stringify(report));
 }

@@ -39,8 +39,6 @@ function match(seed,size,variant) {
     act(game,0,'trade',{orders:strategy(game)},rng);
     act(game,0,'endTrade',{},rng);
     playBots(game,rng);
-    act(game,0,'readIntel',{source:'paper'},rng);
-    playBots(game,rng);
     const actions=emptyActions();
     const direction=variant==='support'?1:-1;
     const lead=game.posts.find(post=>post.direction===direction&&game.players[0].shares[post.symbol]>0);
@@ -52,7 +50,8 @@ function match(seed,size,variant) {
       spent+=points;
     }
     act(game,0,'influence',{actions},rngFor(seed*13+round*1511));
-    if(round<rounds)act(game,0,'next',{},rngFor(seed*31+round*12391));
+    if(game.phase==='tip'){playBots(game,rng);act(game,0,'ackTip',{},rng)}
+    else if(round<rounds)act(game,0,'next',{},rngFor(seed*31+round*12391));
   }
   const result=marketView(game,0);
   return {worth:result.own.worth,win:result.ranking[0].worth===result.own.worth,spent,

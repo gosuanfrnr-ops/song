@@ -1,8 +1,9 @@
-import {editorial,neutralEditorial} from './editorial.js?v=stock-feed-copy';
-import {createBroadcast,publicBroadcast} from './market-media.js?v=video-tone';
-import {createIntel,intelLimit,intelSources} from './market-tips.js?v=intel-choice';
+import {idlePosts} from './feed-scenes.js?v=market-integrated';
+import {editorial,neutralEditorial} from './editorial.js?v=market-integrated';
+import {createBroadcast,publicBroadcast} from './market-media.js?v=market-integrated';
+import {createTips,intelLimit,intelSources} from './market-tips.js?v=shared-tips';
 export {intelSources} from './market-tips.js?v=intel-choice';
-import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=personal-tips';
+import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=market-integrated';
 
 export const stocks = [
   {symbol:'NDV', name:'엔디비움', industry:'AI 반도체', price:140_000},
@@ -68,10 +69,10 @@ const require = (condition, message) => { if (!condition) throw Object.assign(Er
 const channels=['insta','blog','x','cy','duk','gall'];
 const accountStories=[
   [
-    [17,'공구 리오더 확정 💗','제 별 모양 집게핀 또 열어요. 알림 켜둔 사람들 이번엔 다 가져가!'],
+    [17,'공구 리오더 확정 💗','강아지 산책 스카프 재주문 열었어요. 지난번에 놓친 분들 사이즈부터 확인해 주세요.'],
     [12,'릴스 조회수 백만 돌파','집에서 찍은 잠옷 영상이 백만이라니. 오늘부터 이게 제 공식 유니폼입니다.'],
     [17,'우리집 강아지, 노란 스카프로 탐색 탭 감 🐶','산책 나가자고 저 표정 짓는데 누가 이겨요. 리그램 너무 많이 돼서 댓글창에 강아지 친구들만 가득해요.',7],
-    [14,'봉투에 들어간 우리 고양이 팬 생김 🐱','새 장난감 사줬는데 종이봉투만 씀. 이 표정이 릴스로 퍼져서 다들 다음 편 기다리신대요.',8],
+    [14,'상자에 들어간 우리 고양이 팬 생김 🐱','새 장난감 사줬는데 택배 상자만 씀. 이 표정이 릴스로 퍼져서 다들 다음 편 기다리신대요.',8],
     [-20,'공구 배송 사과문','배송 늦어진 건 제 책임이에요. 취소 원하시는 분은 주문번호랑 같이 DM 주세요.'],
     [-9,'필터 전후 영상이 바뀌었어요','어제 올린 보정 비교 영상 순서가 반대였어요. 영상 내리고 다시 올릴게요.'],
     [-17,'릴스에 친구 강아지 사진을 쓴 건 제 실수예요','제 반려견처럼 보이게 올렸고 허락도 안 받았어요. 영상 내렸고 광고 게시물도 정리했습니다.'],
@@ -112,17 +113,19 @@ const accountStories=[
     [-16,'개추 조작 걸렸으니 글 내림','부계로 개추 박은 거 맞음. 근데 박제짤 화질 왜 나보다 좋냐 ㅅㅂ.',4],
   ],
 ];
-const storyWeights=[7,12,15,8,13,16];
-const snsStoryWeights=[7,12,15,11,8,13,16,12];
-const idleTitles = [
-  ['소소한 하루 저장','오늘 사진 한 장','별일 없는 날'],
-  ['이웃 공개 일상','산책 기록','가벼운 오늘 메모'],
-  ['아 심심하다','오늘의 뻘글','타래 아님 그냥 얘기'],
-  ['˚ 오늘도 미니홈피 ˚','할 일 없ㄷr…','방명록 열어둠','BGM 끄지 마셈. 내 기분이니까'],
-  ['최애가 오늘도 내 통장을 이겼다','스포 없이 한줄 감상만 나눌 덬','랜덤 캔뱃지 차애만 세 개 나옴 ㅠ'],
-  ['갤 왜 망했냐 니들 다 어디 감','씹뻘글임 반박 안 받음','유동아 짤 저장했으면 개추 좀','새벽갤 라면 물 올렸는데 스프 없음 ㅅㅂ'],
+const accountScenes=[
+ ['e7','e6','m7','m8','e8','e8','e8'],['h1','h1','h1','h1','h1','h1'],['n2','x0','x2','x1','n2','x1'],
+ ['h3','m2','m0','h3','h3','c2'],['m6','m6','m6','m6','m6','m6'],['m3','m3','m4','m5','m5','m4'],
 ];
-
+const accountResponses=[
+ ['이번에도 공구 알림 켜놓고 기다릴게요.','그 영상 백만 번이나 봤다니 신기해요.','저 표정이면 산책 한 번 더 가야죠.','새 장난감보다 상자가 이겼네요.','배송 기다리는 사람들한테 일정도 꼭 알려주세요.','전후가 반대였다면 다시 봐야겠네요.','사진 주인한테도 직접 이야기해 주세요.'],
+ ['수상 축하드려요. 매주 후기 읽던 이웃으로서 반갑네요.','백만 번째 방문자는 누굴지 궁금해요.','휴무일까지 표시해 두니 헛걸음 줄겠어요.','어떤 제품을 제공받았는지도 밝혀주세요.','날짜 바로잡아 주셔서 일정 다시 확인했어요.','재추첨 기준도 같이 공개해 주세요.'],
+ ['이 타래가 여기까지 올 줄은 몰랐음','내 탐라에도 벌써 두 번 뜸','원본 찾던 사람한테 바로 보내줌','앞뒤 잘린 부분까지 다시 읽어봐야겠네','중복표 빼고 결과가 바뀌면 공지 고정 좀','원문 작성자 입장도 같이 남겨줘'],
+ ['대문에 걸린 거 보고 놀러 왔어.','천 번째 손님은 쪽지 남겼어?','그 셀카 아직도 기억난다ㅋㅋ','비밀로 쓴 사진이라 당황했겠다.','기다리던 신청곡은 다음에 다시 받을 거야?','같은 짤 계속 올라와서 무슨 일인가 했어.'],
+ ['스포 없는 순서라 입문할 때 도움 됐어.','구판 받침대 다시 쓸 수 있는지 나도 궁금했어.','중복 뱃지 교환할 덬 찾기 편해졌어.','아직 안 본 덬들 위해 제목부터 바꿔줘.','차액이 얼마인지 주문별로 알려주면 좋겠다.','번역한 덬한테 먼저 연락해 봤어?'],
+ ['세 번 연속이면 오늘 라면 먹을 만하네.','저 화질로 보니까 강아지 표정 더 잘 보임.','이제 입문자 오면 고정글 보내면 되네.','오늘 사진인 줄 알았는데 날짜가 달랐네.','같은 캡처 두 번 세면 결과가 달라지지.','추천 조작이면 원글에도 정정 남겨라.'],
+];
+const storyWeights=[7,12,15,8,13,16];
 export const emptyOrders = () => stocks.map(() => 0);
 export const emptyActions = () => accounts.map(() => gestures.map(() => 0));
 export const actionCost = matrix => matrix.reduce((sum,row) =>
@@ -135,9 +138,10 @@ export function changeTrust(value, delta) {
 function story(game,symbol,channel,direction,rng){
   const neutral=direction===0;
   const sns=!neutral&&channel!=='news';
-  const list=neutral?neutralEditorial[channel]:editorial[symbol][channel];
+  const social=channel!=='news';
+  const list=neutral&&social?idlePosts[channels.indexOf(channel)]:neutral?neutralEditorial.news:editorial[symbol][channel];
   const seen=game.seenStories??={};
-  const key=channel+':'+(neutral?'idle':sns?`copy:${symbol}`:symbol);
+  const key=channel+':'+(neutral?'idle':sns?`events:${symbol}`:symbol);
   const middle=list.length/2;
   const eligible=list.map((_,i)=>i).filter(i=>neutral||(direction>0?i<middle:i>=middle));
   let previous=seen[key]||[];
@@ -146,14 +150,13 @@ function story(game,symbol,channel,direction,rng){
     previous=previous.filter(i=>!eligible.includes(i));
     available=eligible;
   }
-  const index=pick(available,rng);
+  const recent=new Set(sns?game.history.slice(-3).flatMap(row=>(row.posts??[]).map(post=>post.eventId)):[]);
+  const fresh=available.filter(i=>!recent.has(list[i]?.eventId));
+  const index=pick(fresh.length?fresh:available,rng);
   seen[key]=[...previous,index];
   const selected=list[index];
-  const weights=sns?snsStoryWeights:storyWeights;
-  return {
-    symbol:neutral?null:symbol,body:sns?selected.body:selected,title:sns?selected.title:undefined,
-    variant:sns?selected.variant:index%3,direction,impact:neutral?0:weights[index],index,
-  };
+  if(social)return {...selected,symbol:neutral?null:symbol,direction,impact:neutral?0:selected.impact,index};
+  return {symbol:neutral?null:symbol,body:selected,direction,impact:neutral?0:storyWeights[index],index};
 }
 
 function shuffled(items,rng){
@@ -188,14 +191,15 @@ function drawAccountPost(game,account,accountTrend,rng){
   const selected=pick(stories.filter(([weight,title])=>Math.sign(weight)===accountTrend&&title!==lastTitle),rng);
   const [weight,title,caption,meme]=selected;
   const magnitude=Math.min(20,Math.abs(weight)+Math.floor(rng()*7)-3);
-  return {account,title,voice:title,caption,symbol:null,direction:0,impact:0,artVariant:stories.indexOf(selected)%3,
+  const slot=stories.indexOf(selected);
+  const scene=accountScenes[account][slot];
+  return {account,title,voice:title,caption,scene,eventId:'account-'+account+'-'+slot,responses:[accountResponses[account][slot]],symbol:null,direction:0,impact:0,artVariant:stories.indexOf(selected)%3,
     accountTrend,accountDelta:accountTrend*magnitude,meme};
 }
 
 function startRound(game, rng) {
   prepareNetwork(game,rng);
   const crackPosts=runCracks(game,stocks,shuffled,rng);
-  const {owners}=game;
   const symbols=shuffled(stocks.map((_,i)=>i),rng), directions=roundDirections(game.round,rng);
   const news=story(game,symbols[0],'news',directions[0],rng);
   game.broadcast=createBroadcast(game,news,stocks,rng);
@@ -211,13 +215,10 @@ function startRound(game, rng) {
     if(crackPosts[i])return crackPosts[i];
     const mood=directions[i+1];
     if(Math.abs(mood)===2)return drawAccountPost(game,i,Math.sign(mood),rng);
-    const {symbol,body,title:headline,variant,direction,impact,index}=story(game,symbols[i+1],channels[i],mood,rng);
-    const heading=headline??pick(idleTitles[i],rng);
+    const {symbol,body,title,scene,responses,eventId,direction,impact,index}=story(game,symbols[i+1],channels[i],mood,rng);
     const edition=game.accountEditions[i];
-    const title=edition?heading.replace(/[♡☆💗]/gu,'').trim():heading;
-    const signature=direction===0&&!edition?owners[i].signature:'';
-    return {symbol,title,account:i,artVariant:variant??index%3,genericArt:variant===null,voice:title,direction,impact,
-      caption:updatedCaption(i,`${body} ${signature}`.trim(),edition)};
+    return {symbol,title,voice:title,account:i,scene,responses,eventId,direction,impact,artVariant:index%3,
+      caption:updatedCaption(i,body,edition)};
   });
   game.players.forEach(player => {
     player.gauge=influencePerRound;
@@ -227,6 +228,7 @@ function startRound(game, rng) {
     player.tradeRevision=0;
     player.tradeDone=false;
     player.intelSource=null;
+    player.tipRead=false;
     player.action=null;
     player.watch=null;
   });
@@ -303,8 +305,9 @@ export function marketReaction(influence, strength, rng=Math.random){
   return reactionWeights.reduce((sum,weight)=>sum+(rng()*100<influence?strength*weight:0),0);
 }
 
-const openPost=({symbol,title,account,voice,caption,direction,artVariant,genericArt,accountTrend,meme,comments})=>({
+const openPost=({symbol,title,account,voice,caption,direction,artVariant,genericArt,scene,responses,eventId,accountTrend,meme,comments})=>({
   symbol,title,account,voice,caption,
+  ...(scene?{scene}:{}),...(eventId?{eventId}:{}),...(responses?{responses:[...responses]}:{}),
   ...(comments?.length?{comments:clone(comments)}:{}),
   ...(accountTrend?{accountTrend}:{}),
   ...(Number.isInteger(artVariant)?{art:{tone:direction===0?'idle':direction>0?'upbeat':'downbeat',variant:artVariant,
@@ -315,7 +318,7 @@ const openPost=({symbol,title,account,voice,caption,direction,artVariant,generic
 const snapshotRounds = [3,6,9];
 
 function revealInfluence(game){
-  const previous = game.round===4?3:game.round===10?9:game.round===6&&['result','tip'].includes(game.phase)?6:null;
+  const previous=snapshotRounds.includes(game.round)&&game.phase==='result'?game.round:snapshotRounds.includes(game.round-1)?game.round-1:null;
   if(previous===null)return null;
   const report=game.history.find(item=>item.round===previous);
   return report?.influenceSnapshot?{round:previous,...clone(report.influenceSnapshot)}:null;
@@ -371,9 +374,9 @@ function replayPastPosts(game,deltas,moves,priceWeight,rng){
     const reaction=final>without?'상승 쪽으로 기울었다':'하락 쪽으로 기울었다';
     const change=final-game.prices[symbol];
     const market=change>0?'오늘은 올랐네':change<0?'오늘은 내렸네':'오늘 종가는 그대로네';
-    const source=game.broadcast.cause?.account===account?` ${game.broadcast.media.name} 보고 다시 왔는데,`:' 다시 보니까';
-    const topic=(post.voice||post.title||'지난 후기').slice(0,28);
-    const comment=`${replayVoices[account][trend>0?0:1]}.${source} ${stocks[symbol].name} 얘기한 ‘${topic}’ 글까지 다시 돌더니 ${reaction}고 하네요. ${market}.`;
+    const source=game.broadcast.cause?.account===account?game.broadcast.media.name+' 방송':game.posts[account]?.accountTrend?'오늘 계정 공지':'이번 라운드 반응';
+    const topic=post.title??post.voice??'지난 후기';
+    const comment=`‘${topic}’ 글, ${source} 보고 다시 읽었어요. ${post.responses?.[0]??replayVoices[account][trend>0?0:1]} 이번엔 이 글의 영향이 ${trend>0?'커져서':'줄어서'} ${stocks[symbol].name} 가격이 ${reaction}고 해요. ${market}.`;
     (post.comments??=[]).push({id:`replay-${game.round}-${account}-${round}`,round:game.round,trend,name:'다시 읽은 네티즌',text:comment});
     if(!groups.has(account))groups.set(account,{account,trend,posts:[]});
     groups.get(account).posts.push({round,symbol,trend:Math.sign(final-without)});
@@ -443,17 +446,22 @@ function settle(game, rng) {
     if(i!==null&&game.prices[i]===movePrice(before[i],moves[i]-post.marketSignal))post.marketSignal=0;
   }
   const changes=game.prices.map((price,i)=>Number(((price/before[i]-1)*100).toFixed(1)));
+  const showTip=!snapshotRounds.includes(game.round);
+  const packet=showTip?createTips(game.trusts,game.history,game.owners.map(o=>o.handle),rng).tipPackets[0]:null;
+  const count=intelLimit(game.players.length);
+  const slots=Array.from({length:count},(_,i)=>(game.round-1+i)%3);
   game.history.push({round:game.round,before:[...before],prices:[...game.prices],changes,
     posts:game.posts.map(post=>({...openPost(post),marketSignal:post.marketSignal,reactions:reactions[post.account]})),
     ...(accountEvents?.length?{accountEvents}:{}),replays,
     trustSnapshot:[...game.trusts],
-    ...(game.intel?{intel:game.intel,intelChoices:game.players.map(player=>player.intelSource)}:{}),
+    ...(packet?{tips:slots.map(i=>packet.tips[i]),tipKeys:slots.map(i=>packet.keys[i])}:{}),
     ...(snapshotRounds.includes(game.round)?{influenceSnapshot:{sgj:game.outletInfluences[0],cyc:game.outletInfluences[1],social:[...game.influences]}}:{}),
   });
-  game.phase=game.round===(game.total??totalRounds)?'end':'result';
+  game.phase=showTip?'tip':'result';
 }
 
 export function marketAction(game, index, input, rng = Math.random) {
+  migrateIntel(game);
   const player=game.players[index];
   require(player && input && input.round===game.round && input.phase===game.phase,'진행 단계가 변경됐습니다.');
   ensureCurrency(game);
@@ -489,13 +497,15 @@ export function marketAction(game, index, input, rng = Math.random) {
     player.tradeDone=true;
     if(game.players.every(p=>p.tradeDone)){
       prepareNetwork(game,rng);
-      game.intel=createIntel(game.round,game.trusts,game.history,game.owners.map(owner=>owner.handle),game.players.length,rng);
-      game.phase='intel';
+      game.phase='action';
     }
-  }else if(input.action==='readIntel'){
-    require(game.phase==='intel'&&!player.intelSource&&intelSources.some(source=>source.id===input.source),'정보를 확인할 곳을 선택하세요.');
-    player.intelSource=input.source;
-    if(game.players.every(p=>p.intelSource))game.phase='action';
+  }else if(input.action==='ackTip'){
+    require(game.phase==='tip'&&!player.tipRead,'이미 확인했거나 제보 단계가 아닙니다.');
+    player.tipRead=true;
+    if(game.players.every(p=>p.tipRead)){
+      if(game.round===(game.total??totalRounds))game.phase='end';
+      else {game.round++;startRound(game,rng);}
+    }
   }else if(input.action==='influence'){
     require(game.phase==='action'&&!player.action,'아직 행동할 수 없거나 배분이 확정됐습니다.');
     const actions=input.actions;
@@ -508,7 +518,7 @@ export function marketAction(game, index, input, rng = Math.random) {
     player.action=clone(actions);
     if(game.players.every(p=>p.action))settle(game,rng);
   }else if(input.action==='next'){
-    require(['result','tip'].includes(game.phase)&&index===0,'방장만 다음 라운드를 진행할 수 있습니다.');
+    require(game.phase==='result'&&index===0,'방장만 다음 라운드를 진행할 수 있습니다.');
     game.round++;
     startRound(game,rng);
   }else require(false,'지원하지 않는 행동입니다.');
@@ -531,7 +541,13 @@ function selectedIntel(intel,source){
   return i>=0&&intel?.tipPackets?.[i]?{source,tips:[...intel.tipPackets[i].tips]}:null;
 }
 
+function migrateIntel(game){
+  if(game.phase==='intel')game.phase='action';
+  delete game.intel;
+}
+
 export function marketView(game,index){
+  migrateIntel(game);
   ensureCurrency(game);
   const player=game.players[index];
   const settings=marketSettings(game);
@@ -539,8 +555,8 @@ export function marketView(game,index){
     .map(post=>`${report.round}:${post.account}`)));
   const history=game.history.map(({influenceSnapshot,trustSnapshot,tipKeys,tipPackets,tips,posts,replays,intel,intelChoices,...record})=>({
     ...clone(record),
-    ...(tipPackets?.[index]?.tips||tips?{tips:clone(tipPackets?.[index]?.tips??tips)}:{}),
-    ...(intelChoices?.[index]?{intel:selectedIntel(intel,intelChoices[index])}:{}),
+    ...(!snapshotRounds.includes(record.round)&&(tipPackets?.[index]?.tips||tips)?{tips:clone(tipPackets?.[index]?.tips??tips)}:{}),
+    ...(!snapshotRounds.includes(record.round)&&intelChoices?.[index]?{intel:selectedIntel(intel,intelChoices[index])}:{}),
     ...(posts?{posts:posts.map(({marketSignal,...post})=>clone(post))}:{}),
     ...(replays?{replays:replays.flatMap(replay=>{
       const surviving=replay.posts.filter(post=>!removed.has(`${post.round}:${replay.account}`));
@@ -552,12 +568,12 @@ export function marketView(game,index){
     prices:[...game.prices],history,
     broadcast:publicBroadcast(game.broadcast),
     posts:game.posts.map(openPost),
-    intel:game.intel?{limit:intelLimit(game.players.length),...selectedIntel(game.intel,player?.intelSource)}:null,
+    intel:null,
     accountEvents:(game.accountEvents??[]).map(openAccountEvent),
     influenceReveal:revealInfluence(game),
     owners:settings.owners.map(owner=>owner.handle),
     players:game.players.map((p,i)=>({name:p.name,i,watch:p.watch??null,
-      ready:game.phase==='trade'?Boolean(p.tradeDone):game.phase==='intel'?Boolean(p.intelSource):Boolean(p.action)})),
+      ready:game.phase==='trade'?Boolean(p.tradeDone):game.phase==='tip'?Boolean(p.tipRead):Boolean(p.action)})),
     own:player?{i:index,cash:player.cash,shares:[...player.shares],basis:[...holdingBasis(player)],tradeCommitted:Boolean(player.trade),
       ...(game.phase==='trade'?{tradeRevision:tradeRevision(player),...(player.trade?{tradeFills:clone(tradeFills(player))}:{})}:{}),
       gauge:player.action?0:Math.min(influencePerRound,player.gauge),worth:worth(player,game.prices)}:null,
@@ -567,7 +583,7 @@ export function marketView(game,index){
 }
 
 export function playBots(game,rng=Math.random){
-  if(!['trade','intel','action'].includes(game.phase))return;
+  if(!['trade','tip','action'].includes(game.phase))return;
   ensureCurrency(game);
   const phase=game.phase;
   for(const [i,player] of game.players.entries()){
@@ -587,9 +603,8 @@ export function playBots(game,rng=Math.random){
     }
     if(phase==='trade'&&!player.tradeDone){
       marketAction(game,i,{...meta,action:'endTrade'},rng);
-    }else if(phase==='intel'&&!player.intelSource){
-      const {id:source}=pick(intelSources,rng);
-      marketAction(game,i,{...meta,action:'readIntel',source},rng);
+    }else if(phase==='tip'&&!player.tipRead){
+      marketAction(game,i,{...meta,action:'ackTip'},rng);
     }else if(phase==='action'&&!player.action){
       const actions=emptyActions();
       const held=game.posts.filter(post=>player.shares[post.symbol]>0);
@@ -614,3 +629,5 @@ export function playBots(game,rng=Math.random){
 function stepWatch(game,i,symbol,rng){
   marketAction(game,i,{round:game.round,phase:game.phase,action:'watch',symbol},rng);
 }
+
+

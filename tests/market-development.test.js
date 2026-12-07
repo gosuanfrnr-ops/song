@@ -17,7 +17,6 @@ const settle=(game,actions=emptyActions())=>{
 };
 const finishTrading=game=>{
   action(game,'endTrade');
-  action(game,'readIntel',{source:'chat'});
 };
 
 test('SNS bearish posts have identical price effects at zero and full trust when influence is the same',()=>{
@@ -46,7 +45,6 @@ test('room size moderates coordinated spending and price swings while keeping a 
     const submit=(i,action,data={})=>marketAction(game,i,{phase:game.phase,round:game.round,action,...data},()=>.01);
     for(let i=0;i<size;i++)submit(i,'trade',{orders:emptyOrders()});
     for(let i=0;i<size;i++)submit(i,'endTrade');
-    for(let i=0;i<size;i++)submit(i,'readIntel',{source:'paper'});
     for(let i=0;i<size;i++){
       const actions=emptyActions();
       actions[0][0]=i===0?1:0;
@@ -77,11 +75,11 @@ test('permanent influence cracks are queued once, reset next round, and redact o
   votes[0][1]=1;
   votes[1][5]=1;
   settle(game,votes);
-  assert.equal(game.phase,'result');
+  assert.equal(game.phase,'tip');
   assert.deepEqual(game.pendingCracks,{0:'upper',1:'lower'});
   assert.equal(game.history[0].posts[0].deleted,undefined);
   const marks=game.history.map(report=>report.prices.slice());
-  action(game,'next',{},()=>.95);
+  action(game,game.phase==='tip'?'ackTip':'next',{},()=>.95);
   assert.deepEqual(game.pendingCracks,{});
   assert.equal(game.influences[0]+game.trusts[0],70);
   assert.equal(game.influences[1]+game.trusts[1],40);
@@ -111,7 +109,7 @@ test('temporary overlays, 0% and 100% do not crack, and overlay and direct quote
     assert.deepEqual(game.pendingCracks,{});
     assert.equal(game.influences[0],base);
     assert.equal(marketView(game,0).broadcast.cause.delta,undefined);
-    action(game,'next',{},steady);
+    action(game,game.phase==='tip'?'ackTip':'next',{},steady);
     assert.equal(game.broadcast.cause,undefined);
   }
   const base=createMarket(['Test'],steady);
@@ -218,10 +216,10 @@ test('private tip packets use the same post-action trust with equal structure an
   settle(game,actions);
   assert.equal(game.history[0].trustSnapshot[0],before[0]+3);
   assert.equal(game.history[0].trustSnapshot[1],before[1]-2);
-  assert.deepEqual(game.history[0].intel.trustSnapshot,before);
+  assert.ok(game.history[0].tips.every(t=>tipCandidates(game.trusts,undefined,names).some(c=>c.text===t)));
   assert.equal(marketView(game,0).history[0].trustSnapshot,undefined);
   assert.equal(marketView(game,0).history[0].tipPackets,undefined);
-  assert.deepEqual(marketView(game,0).history[0].intel.tips,game.history[0].intel.tipPackets[1].tips);
+  assert.deepEqual(marketView(game,0).history[0].tips,game.history[0].tips);
 });
 
 test('average cost uses additions and proportional remaining cost after sales',()=>{
@@ -232,7 +230,7 @@ test('average cost uses additions and proportional remaining cost after sales',(
     action(game,'trade',{orders});
     finishTrading(game);
     action(game,'influence',{actions:emptyActions()});
-    action(game,'next');
+    action(game,game.phase==='tip'?'ackTip':'next');
   };
   trade(2);
   game.prices[0]=150_000;
@@ -263,7 +261,7 @@ test('a player may buy and sell in multiple submissions before ending trading, a
   assert.throws(()=>action(game,'trade',{orders:buy,tradeRevision:2}),/종료/);
   assert.equal(game.phase,'trade');
   marketAction(game,1,{action:'endTrade',round:1,phase:'trade',tradeRevision:0},steady);
-  assert.equal(game.phase,'intel');
+  assert.equal(game.phase,'action');
 });
 
 test('stock videos use positive creator coverage and negative recaps without revealing a direction badge',()=>{

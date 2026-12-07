@@ -452,3 +452,36 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   .profile-entry { grid-template-columns:82px minmax(0,1fr) }
   .gesture-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
+
+.scene-photo,.zoom-photo {width:100%;display:block;aspect-ratio:var(--scene-ratio,1);border:0;border-radius:0;background-repeat:no-repeat;padding:0;overflow:hidden}
+.scene-photo {cursor:zoom-in}
+.visually-hidden {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.social-card {min-width:0}.social-card.green .scene-photo {width:calc(100% - 20px);margin:10px;border:1px solid #bacdb7}
+.social-card.orange .scene-photo {width:calc(100% - 24px);margin:12px;border:5px solid #fff7ee;box-shadow:0 1px 5px #69396344}
+.social-card.gallery .scene-photo,.social-card.ink .scene-photo {width:min(100%,300px);margin-inline:auto}
+.company-tag {display:inline-block;font-weight:bold;margin-right:.6em}
+.profile-entry {grid-template-columns:minmax(120px,42%) minmax(0,1fr)}
+#image-view {width:min(94vw,720px);border:0;background:#131c29;color:white;border-radius:14px;padding:12px}
+#image-view::backdrop {background:#03050bdc}
+#image-view form {text-align:right}#image-view figure {margin:8px 0}
+#image-view .zoom-photo {max-width:calc(75dvh * var(--scene-ratio));margin:auto}
+#image-view figcaption {padding:8px;text-align:center}
+.market-broadcast.media-creator,.market-broadcast.media-recap {display:flex;flex-direction:column;height:auto;min-height:0;background:#131a28;padding:0}
+.market-broadcast .media-portrait {position:relative;inset:auto;order:1;width:100%;aspect-ratio:16/9;background:url('./broadcast-hosts.webp') var(--presenter-x) var(--presenter-y)/300% 200% no-repeat}
+.market-broadcast .media-portrait::before,.market-broadcast .media-portrait::after {content:none}
+.media-creator .broadcast-top,.media-recap .broadcast-top {order:0;padding:8px 12px}
+.media-creator .broadcast-caption,.media-recap .broadcast-caption {order:2}
+.detail-nav,.chart-period,.cart-steps {display:flex;gap:8px;align-items:center}
+.detail-nav {justify-content:space-between;margin-bottom:8px}.detail-nav a,.trade-quotes>a {color:var(--accent,#a2eff6)}
+.order-batch {margin-top:14px;scroll-margin-top:70px}.order-batch li {flex-wrap:wrap}
+.cart-steps button,.chart-period button,.detail-nav button,.quote-stock {min-height:44px;min-width:44px}
+.chart-period button[aria-pressed=true] {background:#bfdff5;color:#172433}
+.intel-panel li {margin:.75em 0}.intel-panel>header small {letter-spacing:.08em}
+@media(max-width:650px){
+ .trade-desk.list-open .order-workspace,.trade-desk.detail-open .trade-quotes {display:none}
+ .trade-layout {display:block}.trade-desk .order-workspace {min-width:0}.trade-desk .stock-table th,.trade-desk .stock-table td{padding:5px 3px}
+ .trade-desk .stock-table {width:100%;min-width:0}.detail-nav {position:sticky;top:0;background:#142234;padding:6px;z-index:2}
+ .order-batch li {display:flex;gap:6px;align-items:center}
+ .social-grid {grid-template-columns:1fr}.profile-entry{display:block}.profile-entry .scene-photo {max-width:min(100%,350px);margin:auto}
+ .price-chart,.order-ticket {min-width:0}.order-batch button{min-height:44px}
+}

@@ -1,4 +1,4 @@
-export const mediaBalance={
+﻿export const mediaBalance={
   eventCap:.22, eventBase:.042, eventScale:.08, targetCooldown:3, gap:1,
   lowTrustBias:.58, highTrustBias:.65,
   strongThreshold:14, strongMin:8, strongMax:26, trustBias:.20,
@@ -79,6 +79,16 @@ function nextMedium(game,kind,rng){
   return {...selected,influence};
 }
 
+// The six entries in each row follow the newsroom's six signed events.
+const coverage=[
+ ['주문 접수분이 첫 출고 물량을 넘어 다음 생산분 예약이 열렸습니다.','계약 물량을 따로 배정해 기업 고객에게 순차 납품합니다.','새 도구를 내려받으면 소규모 편집실에서도 렌더 작업을 시작할 수 있습니다.','제조사가 팬 작동을 확인한 뒤 해당 일련번호 제품을 교환하기로 했습니다.','업데이트 뒤 게임이 종료되는 사례가 접수돼 게임사가 임시 수정본을 배포했습니다.','냉각 부품을 기다리는 조립 업체들이 고객에게 새 인도 일정을 안내하고 있습니다.'],
+ ['매장 추가 입고분도 이틀 만에 팔려 다음 물량 예약을 받습니다.','일부 매장에서만 가능했던 색상 상담을 지역 지점에서도 예약할 수 있게 됐습니다.','기존 온라인 판매에 오프라인 판매처가 추가돼 직접 테스트한 뒤 구입할 수 있습니다.','판매처가 불량 리필의 제조 번호를 공개하고 교환 접수를 시작했습니다.','판매처가 누락된 성분을 보완하고 기존 구매자에게 주문 취소 방법을 안내했습니다.','펌프를 눌러도 향수가 나오지 않는다는 문의가 이어져 교환과 반품을 받고 있습니다.'],
+ ['첫 배정 물량이 일찍 소진돼 일부 매장은 두 번째 입고분의 예약을 받습니다.','같은 가정에서 교체 전후 사용량을 대조한 결과 시범 가구의 전력 소비가 줄었습니다.','계약 학교에 수업용 태블릿을 순차 공급하며 교재 열람과 필기에 사용합니다.','새 제품 안에 포장 조각이 남았다는 신고를 받고 해당 생산분 출고 전 검사를 시작했습니다.','접히는 부위에서 소리가 난다는 접수 건에 대해 점검 후 무상 수리를 진행합니다.','앱과 외부 입력 모두에서 화면이 깨진다는 신고를 받고 업데이트를 점검 중입니다.'],
+ ['추가 판매 좌석까지 소진돼 예매처는 취소분만 다시 판매한다고 안내했습니다.','발매 직후 해외 스트리밍이 늘며 신인 그룹의 곡이 순위권에 진입했습니다.','현장에 오기 어려운 팬에게 온라인 관람권을 추가로 판매합니다.','무대를 점검하는 동안 해당 회차 예매자에게 취소와 환불 절차를 안내합니다.','인쇄가 번진 초도 앨범을 받은 구매자에게 교환품을 다시 보냅니다.','결제 뒤 방송에 접속하지 못한 회원을 대상으로 환불 접수를 열었습니다.'],
+ ['해외 서비스와 정식 번역 계약을 맺고 현지 독자의 사전 구독을 받습니다.','요약에서 원문으로 바로 이동할 수 있어 문서를 대조하는 단계가 줄었습니다.','새로 등록한 점포가 늘면서 이용자가 검색할 수 있는 지역 상점도 늘었습니다.','권리 관계 확인이 끝날 때까지 신규 회차 공개와 판매를 멈춥니다.','실제 등록 내용과 다른 광고가 노출돼 해당 기간의 광고 집행 비용을 보상합니다.','한 번 충전해도 카드 승인이 반복된 건을 대조해 중복분을 돌려줍니다.'],
+ ['물류센터가 배송을 시작해 이전에는 이틀 걸리던 지역에서도 다음 날 받게 됩니다.','농가에서 바로 보내는 상품의 재주문이 늘어 추가 물량을 협의하고 있습니다.','회수한 배송함을 다시 투입하면서 일회용 포장과 신규 배송함 구입이 줄었습니다.','식사 시간에 맞춰 주문한 상품이 늦어져 주문 취소와 환불 문의가 몰렸습니다.','온도 기록이 기준을 벗어난 상품의 판매를 멈추고 배송이 끝난 물량도 회수합니다.','물건을 가져가기 전 완료로 표시된 주문이 있어 환불 처리를 다시 확인하고 있습니다.'],
+ ['대기 주문을 소화하기 위해 조립 라인을 추가하고 예약 순서대로 일정을 안내합니다.','멈춰 있던 충전기를 다시 가동해 동시에 쓸 수 있는 충전 자리가 늘었습니다.','기존 구매자도 대상 차량을 조회한 뒤 연장된 보증을 적용받을 수 있습니다.','검사 대상 배터리를 장착한 차량은 확인을 마친 뒤에 인도합니다.','실제 충전량과 승인 내역을 대조해 잘못 빠져나간 금액을 돌려줍니다.','추운 날 예상보다 주행거리가 짧다는 문의에 동일 조건의 검증을 추가합니다.'],
+];
 export function createBroadcast(game,story,stocks,rng){
   const b=mediaBalance;
   const event=chooseSpecial(game,rng);
@@ -111,12 +121,13 @@ export function createBroadcast(game,story,stocks,rng){
   const media=nextMedium(game,roll<.56?'news':story.direction>0?'creator':'recap',rng);
   const headline=story.symbol===null?story.body:`${stocks[story.symbol].name} · ${story.body}`;
   return {media,symbol:story.symbol,title:media.kind==='news'?headline:`${pick(media.openings,rng)} ｜ ${headline}`,
-    direction:story.direction,impact:story.impact};
+    caption:coverage[story.symbol]?.[story.index],direction:story.direction,impact:story.impact};
 }
 
 export function publicBroadcast({symbol,title,media,cause,caption}){
   return {symbol,title,name:media?.name??'SGJ',kind:media?.kind??'news',format:media?.format??'공식 보도',
     avatar:media?.avatar??'',trust:100,
-    ...(cause?{cause:{account:cause.account,sign:cause.sign},caption}:{}),
+    ...(caption?{caption}:{}),...(cause?{cause:{account:cause.account,sign:cause.sign}}:{}),
   };
 }
+

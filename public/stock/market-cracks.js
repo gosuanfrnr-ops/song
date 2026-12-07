@@ -1,10 +1,10 @@
-const resetGreetings=[
-  ['반가워요, 오늘부터 다시 천천히 올려요','출근길 하늘이 맑았네요. 이런 사진부터 하나씩 올려볼게요.','요즘은 짧게 일상을 남기려고 해요.'],
+﻿const resetGreetings=[
+  ['반가워요, 오늘부터 다시 천천히 올려요','오늘은 창가에 앉아 쉬었어요. 오랜만에 인사 남깁니다.','요즘은 짧게 일상을 남기려고 해요.'],
   ['오랜만입니다, 이웃 여러분','오늘 처음으로 따뜻한 차를 내려 봤습니다. 산책 기록부터 올려 보겠습니다.','이웃님들, 오늘 기록도 들러 주셔서 감사해요.'],
-  ['안녕하세요. 오늘 산책 사진입니다.','간식 사러 나갔다가 먼 길로 걸어왔어요. 사진 한 장 두고 갑니다.','오늘 기록은 여기까지입니다.'],
+  ['안녕하세요. 오랜만에 글을 씁니다.','오랜만에 접속해 봤습니다. 다들 잘 지내셨나요?','오늘 기록은 여기까지입니다.'],
   ['일촌 여러분 안녕하세요','오랜만에 배경음악을 바꾸고 동네 구경을 했어요. 편히 들렀다 가세요.','오늘도 방명록 열어 둘게요.'],
   ['덬들 안녕하세요. 일상 얘기 조금만','쉬는 날이라 전에 사 놓고 안 본 극장판을 봤어요. 다들 편한 하루 보내세요.','들러 준 덬들 고마워요.'],
-  ['안녕하세요. 사진 한 장 남깁니다.','점심에 동네 분식집을 다녀왔습니다. 다음에 다른 사진도 올리겠습니다.','글 읽어주셔서 감사합니다.'],
+  ['안녕하세요. 사진 한 장 남깁니다.','오랜만에 들어왔습니다. 다들 점심 드셨나요?','글 읽어주셔서 감사합니다.'],
 ];
 
 const apologies=[
@@ -54,7 +54,7 @@ export function runCracks(game,stocks,shuffled,rng){
     const [title,text]=upper?resetGreetings[account]:apologies[account];
     const comments=shuffled(upper?upperComments:lowerComments,rng).slice(0,3);
     if(removed.length)comments.push('전에 올렸던 글도 몇 개 없어졌네.');
-    crackPosts[account]={account,symbol:null,direction:0,impact:0,artVariant:upper?1:2,title,voice:title,
+    crackPosts[account]={account,symbol:null,direction:0,impact:0,artVariant:upper?1:2,title,voice:title,scene:['e6','h1','n2','h3','m6','m5'][account],eventId:'crack-'+kind+'-'+account,
       caption:upper?text:`${subject} 건으로 글을 남깁니다. ${text}`,
       comments:comments.map((text,i)=>({id:`crack-${game.round}-${account}-${i}`,round:game.round,name:speaker[i],text})),
     };
@@ -64,5 +64,6 @@ export function runCracks(game,stocks,shuffled,rng){
 }
 
 export function updatedCaption(account,caption,edition){
-  return edition?`${caption.replace(/[ㅋㅎ]{2,}|[♡☆💗]/gu,'').trim()} ${resetGreetings[account][2]}`:caption;
+  return edition?caption.replace(/[ㅋㅎ]{2,}|[♡☆💗]/gu,'').trim():caption;
 }
+
