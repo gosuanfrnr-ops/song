@@ -20,13 +20,19 @@ const hosts=[
     specials:['라이브에서 다 같이 추천한 계정','구독자 제보 덕에 좋은 기록 찾았어요','댓글창이 먼저 알아본 후기']},
   {name:'도파민 상황판',avatar:'🔺',kind:'recap',format:'실시간 쟁점 정리',influence:21,
     openings:['지금까지 나온 자료 3분 요약','새 캡처에 댓글창 난리 남','다시 정리했습니다. 여기부터 보세요'],
-    specials:['삭제 직전까지 남아 있던 제보들','이 계정, 공개 기록의 시간순 정리','이전 글과 오늘 입장을 비교했습니다']},
+    specials:[['공구 환불 밀린 사이 판매글부터 삭제','구매자들이 환불일을 묻던 판매글은 내려갔고, 공지에는 새 환불 날짜도 없습니다.'],
+      ['내돈내산이라더니 협찬 표시 누락','같은 후기의 처음 게시본과 나중에 협찬 표시를 붙인 게시본을 화면에 띄웠습니다.'],
+      ['이벤트 당첨자 명단에 운영자 부계정','당첨 발표 전에 운영자가 같은 보조 계정으로 올렸던 인증 글을 대조했습니다.']]},
   {name:'캡처보관소 7번',avatar:'📼',kind:'recap',format:'캡처·기록 대조',influence:18,
     openings:['캡처 원본부터 나란히 놓겠습니다','어제와 오늘 바뀐 부분 체크','해당 화면을 천천히 다시 돌려봄'],
-    specials:['말이 달라진 지점만 모았습니다','저장된 화면과 본문을 나란히 놓아봄','댓글이 지적한 날짜, 기록으로 확인']},
+    specials:[['공지 수정하고 환불 기한을 앞당겼다','첫 공지에는 주말까지 가능하다고 적혀 있었는데, 수정본에는 신청이 이미 끝났다고 나옵니다.'],
+      ['제보받은 사진을 본인 구매 인증으로 올렸다','원본 작성자가 올린 사진과 인증 글의 잘린 사진을 화면에 나란히 놓았습니다.'],
+      ['품절이라고 링크 닫더니 유료방에서만 판매','공개 피드의 품절 안내와 구독자 방에 남은 구매 안내를 시간순으로 붙였습니다.']]},
   {name:'댓글캐는 밤토끼',avatar:'🐇',kind:'recap',format:'새벽 댓글 탐방',influence:24,
     openings:['댓글창이 먼저 알아봤다는데','새벽에 묻힌 질문 가지고 옴','반응 갈린 이유 댓글부터 읽습니다'],
-    specials:['이 계정의 지워진 댓글을 둘러싼 의문','답변 기다리는 구독자들, 무슨 일이 있었나','새벽 댓글에서 시작된 검증 요청']},
+    specials:[['후기 지우라고 보낸 DM이 댓글에 올라왔다','구매자가 남긴 화면에 후기 삭제를 요청한 메시지와 처음 작성한 후기가 함께 남아 있습니다.'],
+      ['유료 자료방 닫고 환불 문의에 답 안 했다','구독자가 올린 결제 화면과 폐쇄 공지를 모았습니다. 환불 안내는 올라오지 않았습니다.'],
+      ['협찬이냐는 질문만 골라 지웠다','댓글 작성자들이 각자 저장해 둔 질문 화면을 올렸습니다. 현재 글에서는 같은 댓글이 보이지 않습니다.']]},
 ];
 
 const pick=(items,rng)=>items[Math.floor(rng()*items.length)];
@@ -96,10 +102,10 @@ export function createBroadcast(game,story,stocks,rng){
       ['게시 기록 논란에 질의 잇따라','공지와 이전 글 사이 불일치 확인','게시물 정정 경위에 이목 집중']:null;
     const context=focus?`최근 ${focus} 소식을 다룬 게시글을 함께 확인했습니다.`:'최근 게시 기록을 시간순으로 모았습니다.';
     const lead=media.kind==='creator'?'팔로워가 추천해 준 후기와 구독자 반응을 같이 봤어요.':
-      media.kind==='recap'?'가장 많이 캡처된 댓글부터 보겠습니다.':'취재진은 계정의 공개 기록과 이용자 반응을 대조했습니다.';
-    const caption=`${lead} ${context}`;
-    const title=strong?`${owner} · ${pick(copy,rng)}`:
-      `${pick(media.specials,rng)} ｜ ${owner}`;
+      '취재진은 계정의 공개 기록과 이용자 반응을 대조했습니다.';
+    const episode=strong?pick(copy,rng):pick(media.specials,rng);
+    const caption=media.kind==='recap'?episode[1]:`${lead} ${context}`;
+    const title=media.kind==='recap'?`[폭로] ${owner}, ${episode[0]}`:strong?`${owner} · ${episode}`:`${episode} ｜ ${owner}`;
     game.trustMomentum[account]=0;
     game.lastExposure[account]=game.round;
     game.lastSpecialRound=game.round;

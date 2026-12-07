@@ -418,6 +418,9 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/봇전 연습/);
   await handlers.submit({target:{dataset:{form:'practice'},name:'나',size:'4'},preventDefault(){}});
   assert.match(app.innerHTML,/SGJ/);
+  const sections=['class="market-broadcast','class="social-section"','id="trade-desk"','id="stock-chart"'];
+  const positions=sections.map(section=>app.innerHTML.indexOf(section));
+  assert.ok(positions.every((position,i)=>position>=0&&(i===0||position>positions[i-1])));
   assert.match(app.innerHTML,/신뢰도 <b>100%<\/b>/);
   assert.match(app.innerHTML,/더꾸/);
   assert.match(app.innerHTML,/디쓱갤/);
@@ -510,8 +513,12 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await click(null,{profile:'3'});
   assert.doesNotMatch(profile.innerHTML,/NEW 댓글/);
 
-  runInContext(`game.broadcast={symbol:null,title:'새 영상',media:{name:'도파민 상황판',kind:'recap',format:'실시간 쟁점 정리'}};updateLocal()`,context);
+  runInContext(`game.broadcast={symbol:null,title:'새 영상',media:{name:'도파민 상황판',kind:'recap',format:'실시간 쟁점 정리'},cause:{account:4,sign:-1,delta:-6}};updateLocal()`,context);
   assert.match(app.innerHTML,/aria-label="도파민 상황판 진행자" style="--presenter-x:0%;--presenter-y:100%"/);
+  assert.match(app.innerHTML,/▶ 유튜브/);
+  assert.match(app.innerHTML,/class="video-track"/);
+  assert.match(app.innerHTML,/data-trend="-1">영향력-<\/small>/);
+  assert.doesNotMatch(app.innerHTML,/계정 특집/);
   runInContext(`game.broadcast={symbol:0,title:'새 영상',media:{name:'퇴근요정 솔비트',kind:'creator',format:'라이브 Q&A'}};updateLocal()`,context);
   assert.match(app.innerHTML,/aria-label="퇴근요정 솔비트 진행자" style="--presenter-x:100%;--presenter-y:0%"/);
 

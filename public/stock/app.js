@@ -1,7 +1,7 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=market-turns';
+} from './engine.js?v=feed-order';
 import {postReplies} from './replies.js?v=market-turns';
 
 const app=document.querySelector('#market');
@@ -93,15 +93,16 @@ function broadcast(){
   const local=symbol===null&&!cause;
   const news=kind==='news';
   const tile=presenterTiles.get(name)??(kind==='recap'?3:0);
-  const label=cause?`계정 특집 · ${influenceTopic(cause.sign)}`:local?'생활 소식':news?'속보':'새 영상';
+  const label=cause?influenceTopic(cause.sign):local?'생활 소식':news?'속보':'새 영상';
   return `<section class="market-broadcast media-${kind}" aria-labelledby="media-title">
     ${news?'':`<div class="media-portrait" role="img" aria-label="${esc(name)} 진행자" style="--presenter-x:${tile%3*50}%;--presenter-y:${Math.floor(tile/3)*100}%"></div>`}
-    <div class="broadcast-top"><strong id="media-title">${esc(name)} <i>${news?'LIVE':'▶'}</i></strong>
+    <div class="broadcast-top"><strong id="media-title">${news?'':'<span class="video-service">▶ 유튜브</span>'}${esc(name)}${news?' <i>LIVE</i>':''}</strong>
       <div class="broadcast-metrics"><span class="media-trust">${news?'✓ ':''}신뢰도 <b>${trust}%</b></span>
       ${kind==='creator'?'<div class="crowd" aria-hidden="true"><i>🙌</i><i>🙌</i><i>🙌</i></div>':''}</div>
     </div>
     ${local?`<div class="broadcast-local off-topic-tile" aria-hidden="true" style="--idle-x:${title.includes('고라니')?200/3:100}%;--idle-y:100%"></div>`:''}
-    <div class="broadcast-caption"><div><small>${label}</small><span>${esc(format)} · R${view.round}</span></div>
+    ${news?'':`<div class="video-transport" aria-hidden="true"><div class="video-track"></div><div class="video-controls"><span>▶</span><span>🔊</span><span class="video-screen">⛶</span></div></div>`}
+    <div class="broadcast-caption"><div><small${cause?` class="influence-tag" data-trend="${cause.sign}"`:''}>${label}</small><span>${esc(format)} · R${view.round}</span></div>
     <h2>${esc(title)}</h2>${caption?`<p>${esc(caption)}</p>`:''}</div>
   </section>`;
 }
@@ -529,9 +530,10 @@ function render(){
   if(view.phase==='lobby'){app.innerHTML=lobby()+status;return}
   const quantityFocused=document.activeElement?.id==='order-quantity';
   const chart=chartData();
-  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span>${canTrade()?'<a href="#trade-desk">주문 ↓</a>':''}<a href="#stock-chart">주가 차트 ↓</a></div>
+  const settled=view.history.at(-1)?.round===view.round?view.history.at(-1):null;
+  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span>${canTrade()?'<a href="#trade-desk">주문 ↓</a>':''}<a href="#stock-chart">주가 차트 ↓</a>${settled?.tips?.length&&['tip','end'].includes(view.phase)?'<a href="#anonymous-tips">제보 ↓</a>':''}</div>
     <div><span>현금 <b>${money(view.own.cash)}원</b></span><span>총 자산 <b>${money(view.own.worth)}원</b></span></div>
-  </div>${tipsPanel()}${results()}${replaySummary(view.history.at(-1)?.round===view.round?view.history.at(-1):null)}${broadcast()}${tradeDesk()}${influenceBrief()}${social()}${watchBoard()}${marketTable(chart)}${history()}${primer()}${status}`;
+  </div>${broadcast()}${social()}${tradeDesk()}${marketTable(chart)}${tipsPanel()}${results()}${replaySummary(settled)}${influenceBrief()}${watchBoard()}${history()}${primer()}${status}`;
   drawPriceChart(chart);
   if(quantityFocused)app.querySelector('#order-quantity')?.focus({preventScroll:true});
 }

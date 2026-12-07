@@ -109,7 +109,10 @@ test('exposure trends follow credibility, only accumulated directional change qu
   };
   assert.equal(forecast(85,0,0).media.kind,'creator');
   assert.equal(forecast(85,20,0).media.kind,'news');
-  assert.equal(forecast(8,0,.95).media.kind,'recap');
+  const recap=forecast(8,0,.95);
+  assert.equal(recap.media.kind,'recap');
+  assert.match(recap.title,/^\[폭로\].*(환불|협찬|부계정)/);
+  assert.match(recap.caption,/판매글|게시본|인증 글/);
   assert.equal(forecast(8,-21,.95).media.kind,'news');
 });
 
