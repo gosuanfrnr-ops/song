@@ -205,8 +205,6 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .influence-tag[data-trend="-1"] { color:#ffe3ec; background:#57213b }
 .broadcast-caption .influence-tag[data-trend="1"] { color:#d6ffe9; background:#124331 }
 .broadcast-caption .influence-tag[data-trend="-1"] { color:#ffe3ec; background:#57213b }
-.broadcast-caption .stock-trend[data-trend="1"] { color:#ffe7e9; background:#843146 }
-.broadcast-caption .stock-trend[data-trend="-1"] { color:#e0eeff; background:#244b85 }
 .meme-sticker {
   position:absolute; bottom:4px; right:5px; width:clamp(32px,10vw,64px); aspect-ratio:1;
   border-radius:8px; border:2px solid #f3e9fc; box-shadow:0 3px 12px #080b1b95;

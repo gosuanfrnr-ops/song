@@ -1,7 +1,7 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound, intelSources,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=repeat-orders';
+} from './engine.js?v=video-tone';
 import {postReplies} from './replies.js?v=market-turns';
 
 const app=document.querySelector('#market');
@@ -90,12 +90,12 @@ const presenterTiles=new Map([
 ]);
 
 function broadcast(){
-  const {symbol,title,name,kind,format,cause,caption,trust,stockTrend}=view.broadcast;
+  const {symbol,title,name,kind,format,cause,caption,trust}=view.broadcast;
   const local=symbol===null&&!cause;
   const news=kind==='news';
   const tile=presenterTiles.get(name)??(kind==='recap'?3:0);
-  const label=cause?influenceTopic(cause.sign):stockTrend?(stockTrend>0?'종목 호재':'종목 악재'):local?'생활 소식':news?'속보':'새 영상';
-  const labelAttrs=cause?` class="influence-tag" data-trend="${cause.sign}"`:stockTrend?` class="stock-trend" data-trend="${stockTrend}"`:'';
+  const label=cause?influenceTopic(cause.sign):local?'생활 소식':news?'속보':'새 영상';
+  const labelAttrs=cause?` class="influence-tag" data-trend="${cause.sign}"`:'';
   return `<section class="market-broadcast media-${kind}" aria-labelledby="media-title">
     ${news?'':`<div class="media-portrait" role="img" aria-label="${esc(name)} 진행자" style="--presenter-x:${tile%3*50}%;--presenter-y:${Math.floor(tile/3)*100}%"></div>`}
     <div class="broadcast-top"><strong id="media-title">${news?'':'<span class="video-service">▶ 유튜브</span>'}${esc(name)}${news?' <i>LIVE</i>':''}</strong>

@@ -266,15 +266,20 @@ test('a player may buy and sell in multiple submissions before ending trading, a
   assert.equal(game.phase,'intel');
 });
 
-test('first-round recap videos say whether stock coverage is positive or negative',()=>{
+test('stock videos use positive creator coverage and negative recaps without revealing a direction badge',()=>{
   for(const direction of [1,-1]){
     const game=createMarket(['Test'],steady);
-    const video=createBroadcast(game,{symbol:0,body:'기업 소식',direction,impact:12},stocks,()=>.99);
+    const story={symbol:0,body:'기업 소식',direction,impact:12};
+    const video=createBroadcast(game,story,stocks,()=>.99);
     const published=publicBroadcast(video);
-    assert.equal(published.kind,'recap');
-    assert.equal(published.stockTrend,direction);
+    assert.equal(published.kind,direction>0?'creator':'recap');
+    assert.equal(video.direction,direction);
+    assert.equal(published.stockTrend,undefined);
     assert.equal(published.cause,undefined);
-    assert.ok(published.title.startsWith(direction>0?'[종목 호재]':'[종목 악재]'));
-    assert.match(published.title,direction>0?/호재|환호|잘했다/:/악재|불만|문제/);
+    assert.doesNotMatch(published.title,/호재|악재/);
+    assert.match(published.title,direction>0?/칭찬|추천|보람/:/논란|불만|문제/);
+    const news=createBroadcast(game,story,stocks,()=>.10);
+    assert.equal(news.media.kind,'news');
+    assert.equal(news.direction,direction);
   }
 });

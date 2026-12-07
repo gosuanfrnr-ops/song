@@ -10,29 +10,26 @@ const outlets=[
 ];
 const hosts=[
   {name:'하루한컷 민결',avatar:'🎬',kind:'creator',format:'일상 브이로그',influence:20,
-    openings:['매니저가 뜯기도 전에 써 봤어요','퇴근길에 구독자랑 얘기해 봄','촬영장에서 다들 이 얘기만 하더라고요'],
+    openings:['촬영팀도 이건 추천하더라고요','구독자들이 왜 좋아하는지 알겠어요','이번 소식은 기다린 보람이 있네요'],
     specials:['동료가 추천해 준 계정, 같이 봤어요','요즘 촬영팀이 저장한다는 그 계정','제가 직접 챙겨 보던 기록을 공개해요']},
   {name:'주방 밖 도셰프',avatar:'🍳',kind:'creator',format:'시식·실사용 리뷰',influence:23,
-    openings:['주방에서 일주일 써 봤습니다','팀원들이 고른 오늘의 실사용 후기','광고 회의 전에 뒷이야기부터'],
+    openings:['우리 팀에서 칭찬 나온 이유가 있네요','마음에 들어서 리뷰 끝나도 계속 쓰려고요','기대보다 좋아서 팀원한테도 추천했어요'],
     specials:['우리 팀이 다시 찾은 후기의 주인공','댓글에서 알려주신 그 계정 만나 봤어요','대충 넘길 뻔한 꼼꼼한 사용기']},
   {name:'퇴근요정 솔비트',avatar:'🎧',kind:'creator',format:'라이브 Q&A',influence:17,
-    openings:['구독자가 갑자기 링크를 던졌어요','오늘 라이브 끝내기 전에 이 얘기만','대기실에서 직접 테스트해 봄'],
+    openings:['라이브 채팅창도 다들 반겼어요','기다리던 팬들한테 이 소식부터 전할게요','요즘 댓글에서 칭찬이 끊이질 않더라고요'],
     specials:['라이브에서 다 같이 추천한 계정','구독자 제보 덕에 좋은 기록 찾았어요','댓글창이 먼저 알아본 후기']},
   {name:'도파민 상황판',avatar:'🔺',kind:'recap',format:'실시간 쟁점 정리',influence:21,
-    openings:{up:['이건 호재 맞습니다','반응 뒤집혔습니다. 좋은 쪽으로요','이 소식에 구매 후기 쏟아졌습니다'],
-      down:['악재 터졌습니다. 이 장면부터 보세요','좋다던 댓글창이 불만으로 뒤집혔습니다','보유 중이면 이 문제부터 보세요']},
+    openings:['좋다던 댓글창이 불만으로 뒤집혔습니다','논란 커졌습니다. 문제된 부분부터 보세요','이거 그냥 넘길 일이 아닙니다'],
     specials:[['공구 환불 밀린 사이 판매글부터 삭제','구매자들이 환불일을 묻던 판매글은 내려갔고, 공지에는 새 환불 날짜도 없습니다.'],
       ['내돈내산이라더니 협찬 표시 누락','같은 후기의 처음 게시본과 나중에 협찬 표시를 붙인 게시본을 화면에 띄웠습니다.'],
       ['이벤트 당첨자 명단에 운영자 부계정','당첨 발표 전에 운영자가 같은 보조 계정으로 올렸던 인증 글을 대조했습니다.']]},
   {name:'캡처보관소 7번',avatar:'📼',kind:'recap',format:'캡처·기록 대조',influence:18,
-    openings:{up:['좋아진 부분만 골라 전후 비교했습니다','호평 쏟아진 이유, 원본부터 봅니다','반갑다는 반응이 나온 장면 캡처'],
-      down:['문제된 부분 캡처했습니다','불만 폭주한 장면 원본 공개','이건 악재입니다. 빠진 내용까지 대조합니다']},
+    openings:['논란 된 부분 캡처했습니다','불만 폭주한 이유, 원본부터 봅니다','문제 터진 시점부터 대조했습니다'],
     specials:[['공지 수정하고 환불 기한을 앞당겼다','첫 공지에는 주말까지 가능하다고 적혀 있었는데, 수정본에는 신청이 이미 끝났다고 나옵니다.'],
       ['제보받은 사진을 본인 구매 인증으로 올렸다','원본 작성자가 올린 사진과 인증 글의 잘린 사진을 화면에 나란히 놓았습니다.'],
       ['품절이라고 링크 닫더니 유료방에서만 판매','공개 피드의 품절 안내와 구독자 방에 남은 구매 안내를 시간순으로 붙였습니다.']]},
   {name:'댓글캐는 밤토끼',avatar:'🐇',kind:'recap',format:'새벽 댓글 탐방',influence:24,
-    openings:{up:['댓글창 여기만 환호 중입니다','이건 잘했다는 반응이 먼저 떴습니다','새벽 댓글에서 먼저 포착한 호재'],
-      down:['댓글창에 불만 쏟아졌습니다','이건 웃고 넘길 일이 아닙니다','새벽 댓글에서 터진 악재 가져왔습니다']},
+    openings:['댓글창에 불만 쏟아졌습니다','반응 싸늘합니다. 댓글부터 보시죠','새벽 댓글에서 불거진 논란 가져왔습니다'],
     specials:[['후기 지우라고 보낸 DM이 댓글에 올라왔다','구매자가 남긴 화면에 후기 삭제를 요청한 메시지와 처음 작성한 후기가 함께 남아 있습니다.'],
       ['유료 자료방 닫고 환불 문의에 답 안 했다','구독자가 올린 결제 화면과 폐쇄 공지를 모았습니다. 환불 안내는 올라오지 않았습니다.'],
       ['협찬이냐는 질문만 골라 지웠다','댓글 작성자들이 각자 저장해 둔 질문 화면을 올렸습니다. 현재 글에서는 같은 댓글이 보이지 않습니다.']]},
@@ -111,19 +108,15 @@ export function createBroadcast(game,story,stocks,rng){
     return {media,cause:{account,sign,delta:sign*magnitude},symbol:null,direction:0,impact:0,title,caption};
   }
   const roll=story.symbol===null?0:rng();
-  const media=nextMedium(game,roll<.56?'news':roll<.78?'creator':'recap',rng);
+  const media=nextMedium(game,roll<.56?'news':story.direction>0?'creator':'recap',rng);
   const headline=story.symbol===null?story.body:`${stocks[story.symbol].name} · ${story.body}`;
-  const openings=media.kind==='recap'?media.openings[story.direction>0?'up':'down']:media.openings;
-  return {media,symbol:story.symbol,title:media.kind==='news'?headline:`${pick(openings,rng)} ｜ ${headline}`,
+  return {media,symbol:story.symbol,title:media.kind==='news'?headline:`${pick(media.openings,rng)} ｜ ${headline}`,
     direction:story.direction,impact:story.impact};
 }
 
-export function publicBroadcast({symbol,title,media,cause,caption,direction}){
-  const stockTrend=media?.kind==='recap'&&!cause&&symbol!=null&&(direction===1||direction===-1)?direction:0;
-  const displayTitle=stockTrend?`[${stockTrend>0?'종목 호재':'종목 악재'}] ${title}`:title;
-  return {symbol,title:displayTitle,name:media?.name??'SGJ',kind:media?.kind??'news',format:media?.format??'공식 보도',
+export function publicBroadcast({symbol,title,media,cause,caption}){
+  return {symbol,title,name:media?.name??'SGJ',kind:media?.kind??'news',format:media?.format??'공식 보도',
     avatar:media?.avatar??'',trust:100,
-    ...(stockTrend?{stockTrend}:{}),
     ...(cause?{cause:{account:cause.account,sign:cause.sign},caption}:{}),
   };
 }

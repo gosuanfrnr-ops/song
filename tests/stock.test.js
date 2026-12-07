@@ -585,13 +585,12 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/class="video-track"/);
   assert.match(app.innerHTML,/data-trend="-1">영향력-<\/small>/);
   assert.doesNotMatch(app.innerHTML,/계정 특집/);
-  runInContext(`game.broadcast={symbol:0,title:'새 영상',direction:1,media:{name:'도파민 상황판',kind:'recap',format:'실시간 쟁점 정리'}};updateLocal()`,context);
-  assert.match(app.innerHTML,/class="stock-trend" data-trend="1">종목 호재<\/small>/);
-  assert.match(app.innerHTML,/\[종목 호재\] 새 영상/);
-  runInContext(`game.broadcast.direction=-1;updateLocal()`,context);
-  assert.match(app.innerHTML,/class="stock-trend" data-trend="-1">종목 악재<\/small>/);
-  runInContext(`game.broadcast={symbol:0,title:'새 영상',media:{name:'퇴근요정 솔비트',kind:'creator',format:'라이브 Q&A'}};updateLocal()`,context);
+  runInContext(`game.broadcast={symbol:0,title:'불만이 쏟아졌습니다',direction:-1,media:{name:'도파민 상황판',kind:'recap',format:'실시간 쟁점 정리'}};updateLocal()`,context);
+  assert.match(app.innerHTML,/<h2>불만이 쏟아졌습니다<\/h2>/);
+  assert.doesNotMatch(app.innerHTML,/stock-trend|종목 호재|종목 악재/);
+  runInContext(`game.broadcast={symbol:0,title:'팬들이 반겼어요',direction:1,media:{name:'퇴근요정 솔비트',kind:'creator',format:'라이브 Q&A'}};updateLocal()`,context);
   assert.match(app.innerHTML,/aria-label="퇴근요정 솔비트 진행자" style="--presenter-x:100%;--presenter-y:0%"/);
+  assert.match(app.innerHTML,/<h2>팬들이 반겼어요<\/h2>/);
 
   handlers.change({target:{id:'order-stock',value:'5'}});
   await click('order-side',{side:'sell'});

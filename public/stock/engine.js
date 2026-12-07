@@ -1,5 +1,5 @@
 import {editorial,neutralEditorial} from './editorial.js?v=community-mood';
-import {createBroadcast,publicBroadcast} from './market-media.js?v=repeat-orders';
+import {createBroadcast,publicBroadcast} from './market-media.js?v=video-tone';
 import {createIntel,intelLimit,intelSources} from './market-tips.js?v=intel-choice';
 export {intelSources} from './market-tips.js?v=intel-choice';
 import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=personal-tips';
