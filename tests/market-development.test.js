@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {accounts, stocks, createMarket, emptyActions, emptyOrders, actionCost, marketAction, marketView} from '../public/stock/engine.js';
-import {createBroadcast, specialProfile, strongThreshold, mediaBalance} from '../public/stock/market-media.js';
+import {createBroadcast, publicBroadcast, specialProfile, strongThreshold, mediaBalance} from '../public/stock/market-media.js';
 import {createTips, createIntel, intelLimit, tipCandidates} from '../public/stock/market-tips.js';
 
 const steady=()=>.5;
@@ -241,4 +241,40 @@ test('average cost uses additions and proportional remaining cost after sales',(
   trade(-1);
   assert.equal(marketView(game,0).own.basis[0],435_000);
   assert.equal(marketView(game,0).own.shares[0],3);
+});
+
+test('a player may buy and sell in multiple submissions before ending trading, and retries cannot fill twice',()=>{
+  const game=createMarket(['A','B'],steady);
+  const buy=emptyOrders(); buy[0]=2;
+  action(game,'trade',{orders:buy,tradeRevision:0});
+  assert.equal(game.phase,'trade');
+  assert.equal(marketView(game,0).own.tradeRevision,1);
+  assert.throws(()=>action(game,'trade',{orders:buy,tradeRevision:0}),/갱신/);
+  assert.equal(game.players[0].shares[0],2);
+  const swap=emptyOrders(); swap[0]=-1; swap[1]=2;
+  action(game,'trade',{orders:swap,tradeRevision:1});
+  const own=marketView(game,0).own;
+  assert.deepEqual(own.shares.slice(0,2),[1,2]);
+  assert.deepEqual(own.tradeFills.buy.slice(0,2),[2,2]);
+  assert.deepEqual(own.tradeFills.sell.slice(0,2),[1,0]);
+  assert.equal(marketView(game,1).own.tradeFills,undefined);
+  assert.throws(()=>action(game,'endTrade',{tradeRevision:1}),/갱신/);
+  action(game,'endTrade',{tradeRevision:2});
+  assert.throws(()=>action(game,'trade',{orders:buy,tradeRevision:2}),/종료/);
+  assert.equal(game.phase,'trade');
+  marketAction(game,1,{action:'endTrade',round:1,phase:'trade',tradeRevision:0},steady);
+  assert.equal(game.phase,'intel');
+});
+
+test('first-round recap videos say whether stock coverage is positive or negative',()=>{
+  for(const direction of [1,-1]){
+    const game=createMarket(['Test'],steady);
+    const video=createBroadcast(game,{symbol:0,body:'기업 소식',direction,impact:12},stocks,()=>.99);
+    const published=publicBroadcast(video);
+    assert.equal(published.kind,'recap');
+    assert.equal(published.stockTrend,direction);
+    assert.equal(published.cause,undefined);
+    assert.ok(published.title.startsWith(direction>0?'[종목 호재]':'[종목 악재]'));
+    assert.match(published.title,direction>0?/호재|환호|잘했다/:/악재|불만|문제/);
+  }
 });

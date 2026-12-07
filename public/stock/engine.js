@@ -1,5 +1,5 @@
 import {editorial,neutralEditorial} from './editorial.js?v=community-mood';
-import {createBroadcast,publicBroadcast} from './market-media.js?v=intel-choice';
+import {createBroadcast,publicBroadcast} from './market-media.js?v=repeat-orders';
 import {createIntel,intelLimit,intelSources} from './market-tips.js?v=intel-choice';
 export {intelSources} from './market-tips.js?v=intel-choice';
 import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=personal-tips';
@@ -240,6 +240,8 @@ function startRound(game, rng) {
     player.gauge=influencePerRound;
     player.trade=null;
     delete player.tradeOrders;
+    delete player.tradeFills;
+    player.tradeRevision=0;
     player.tradeDone=false;
     player.intelSource=null;
     player.action=null;
@@ -476,7 +478,10 @@ export function marketAction(game, index, input, rng = Math.random) {
       '관심 종목을 확인하세요.');
     player.watch=input.symbol;
   }else if(input.action==='trade'){
-    require(game.phase==='trade'&&!player.trade,'아직 거래할 수 없거나 주문이 확정됐습니다.');
+    require(game.phase==='trade'&&!player.tradeDone,'거래 턴이 이미 종료됐습니다.');
+    const revision=tradeRevision(player);
+    require(input.tradeRevision===undefined?!player.trade:input.tradeRevision===revision,
+      '주문 내역이 갱신됐습니다. 현재 체결 내역을 확인하세요.');
     require(input.perk==null,'이 거래에는 주식 주문만 입력할 수 있습니다.');
     const quote=tradeQuote(player.cash,player.shares,game.prices,input.orders);
     const basis=holdingBasis(player);
@@ -488,9 +493,15 @@ export function marketAction(game, index, input, rng = Math.random) {
     });
     Object.assign(player,quote);
     player.trade=true;
-    player.tradeOrders=[...input.orders];
+    player.tradeRevision=revision+1;
+    const filled=tradeFills(player);
+    player.tradeFills={buy:filled.buy.map((amount,i)=>amount+Math.max(input.orders[i],0)),
+      sell:filled.sell.map((amount,i)=>amount+Math.max(-input.orders[i],0))};
+    delete player.tradeOrders;
   }else if(input.action==='endTrade'){
-    require(game.phase==='trade'&&player.trade&&!player.tradeDone,'주문을 확정한 뒤 거래 턴을 종료하세요.');
+    require(game.phase==='trade'&&!player.tradeDone,'거래 턴이 이미 종료됐습니다.');
+    require(input.tradeRevision===undefined||input.tradeRevision===tradeRevision(player),
+      '주문 내역이 갱신됐습니다. 현재 체결 내역을 확인하세요.');
     player.tradeDone=true;
     if(game.players.every(p=>p.tradeDone)){
       prepareNetwork(game,rng);
@@ -524,6 +535,13 @@ function worth(player,prices){
 }
 
 const holdingBasis=player=>player.basis??player.shares.map(quantity=>quantity?null:0);
+const tradeRevision=player=>player.tradeRevision??Number(Boolean(player.trade));
+
+function tradeFills(player){
+  const previous=player.tradeOrders??emptyOrders();
+  return player.tradeFills??{buy:previous.map(amount=>Math.max(amount,0)),sell:previous.map(amount=>Math.max(-amount,0))};
+}
+
 function selectedIntel(intel,source){
   const i=intelSources.findIndex(item=>item.id===source);
   return i>=0&&intel?.tipPackets?.[i]?{source,tips:[...intel.tipPackets[i].tips]}:null;
@@ -557,7 +575,7 @@ export function marketView(game,index){
     players:game.players.map((p,i)=>({name:p.name,i,watch:p.watch??null,
       ready:game.phase==='trade'?Boolean(p.tradeDone):game.phase==='intel'?Boolean(p.intelSource):Boolean(p.action)})),
     own:player?{i:index,cash:player.cash,shares:[...player.shares],basis:[...holdingBasis(player)],tradeCommitted:Boolean(player.trade),
-      ...(game.phase==='trade'&&player.tradeOrders?{tradeOrders:[...player.tradeOrders]}:{}),
+      ...(game.phase==='trade'?{tradeRevision:tradeRevision(player),...(player.trade?{tradeFills:clone(tradeFills(player))}:{})}:{}),
       gauge:player.action?0:Math.min(influencePerRound,player.gauge),worth:worth(player,game.prices)}:null,
     ranking:game.phase==='end'?game.players.map((p,i)=>({name:p.name,i,worth:worth(p,game.prices)}))
       .sort((a,b)=>b.worth-a.worth):null,
@@ -571,7 +589,7 @@ export function playBots(game,rng=Math.random){
   for(const [i,player] of game.players.entries()){
     if(i===0||game.phase!==phase)continue;
     const meta={round:game.round,phase};
-    if(phase==='trade'&&!player.trade){
+    if(phase==='trade'&&!player.trade&&!player.tradeDone){
       const orders=emptyOrders();
       const toSell=player.shares.flatMap((n,j)=>n&&rng()<.35?[j]:[]);
       for(const j of toSell)orders[j]=-Math.ceil(player.shares[j]/2);

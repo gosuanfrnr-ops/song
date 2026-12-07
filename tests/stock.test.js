@@ -508,8 +508,18 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await stageOrder();
   assert.match(app.innerHTML,/주문 1건 확정/);
   await click('trade');
-  assert.match(app.innerHTML,/주문 확정 완료/);
   assert.match(app.innerHTML,/filled-orders">쿠팡팡 매수 10주/);
+  assert.match(app.innerHTML,/담은 주문이 없습니다/);
+  handlers.change({target:{id:'order-stock',value:'2'}});
+  await click('order-side',{side:'buy'});
+  await stageOrder();
+  await click('trade');
+  assert.match(app.innerHTML,/삼송전자 매수 1주/);
+  await click('order-side',{side:'sell'});
+  await stageOrder();
+  await click('trade');
+  assert.match(app.innerHTML,/삼송전자 매수 1주 · 삼송전자 매도 1주 · 쿠팡팡 매수 10주/);
+  handlers.change({target:{id:'order-stock',value:'5'}});
   assert.match(app.innerHTML,/거래 턴 종료/);
   assert.doesNotMatch(app.innerHTML,/남은 네티즌력/);
   await click('endTrade');
@@ -575,6 +585,11 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/class="video-track"/);
   assert.match(app.innerHTML,/data-trend="-1">영향력-<\/small>/);
   assert.doesNotMatch(app.innerHTML,/계정 특집/);
+  runInContext(`game.broadcast={symbol:0,title:'새 영상',direction:1,media:{name:'도파민 상황판',kind:'recap',format:'실시간 쟁점 정리'}};updateLocal()`,context);
+  assert.match(app.innerHTML,/class="stock-trend" data-trend="1">종목 호재<\/small>/);
+  assert.match(app.innerHTML,/\[종목 호재\] 새 영상/);
+  runInContext(`game.broadcast.direction=-1;updateLocal()`,context);
+  assert.match(app.innerHTML,/class="stock-trend" data-trend="-1">종목 악재<\/small>/);
   runInContext(`game.broadcast={symbol:0,title:'새 영상',media:{name:'퇴근요정 솔비트',kind:'creator',format:'라이브 Q&A'}};updateLocal()`,context);
   assert.match(app.innerHTML,/aria-label="퇴근요정 솔비트 진행자" style="--presenter-x:100%;--presenter-y:0%"/);
 

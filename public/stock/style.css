@@ -205,6 +205,8 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .influence-tag[data-trend="-1"] { color:#ffe3ec; background:#57213b }
 .broadcast-caption .influence-tag[data-trend="1"] { color:#d6ffe9; background:#124331 }
 .broadcast-caption .influence-tag[data-trend="-1"] { color:#ffe3ec; background:#57213b }
+.broadcast-caption .stock-trend[data-trend="1"] { color:#ffe7e9; background:#843146 }
+.broadcast-caption .stock-trend[data-trend="-1"] { color:#e0eeff; background:#244b85 }
 .meme-sticker {
   position:absolute; bottom:4px; right:5px; width:clamp(32px,10vw,64px); aspect-ratio:1;
   border-radius:8px; border:2px solid #f3e9fc; box-shadow:0 3px 12px #080b1b95;
@@ -374,6 +376,9 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .trade-locked h2,.trade-locked p { margin:0 }
 .trade-locked span,.trade-locked p { color:var(--muted); font-size:13px }
 .trade-locked .filled-orders { margin-top:4px; color:var(--text) }
+.trade-fills { margin-top:10px; padding-top:7px; border-top:1px solid var(--line) }
+.trade-fills h3,.order-batch .trade-fills p { margin:0; overflow-wrap:anywhere }
+.order-batch .trade-fills p { margin-top:3px }
 .trade-layout { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:12px }
 .trade-quotes,.order-ticket,.order-batch { padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--panel) }
 .trade-quotes .stock-table td { white-space:nowrap }

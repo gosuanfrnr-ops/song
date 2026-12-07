@@ -1,7 +1,7 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound, intelSources,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=intel-choice';
+} from './engine.js?v=repeat-orders';
 import {postReplies} from './replies.js?v=market-turns';
 
 const app=document.querySelector('#market');
@@ -41,7 +41,7 @@ function countOptions(){
 
 function primer(){
   return `<div class="rule-note"><details><summary>게임 규칙</summary>
-    <p>미디어를 보고 주문을 확정하세요. 모두 거래 턴을 종료하면 신문, 단톡방, 커뮤니티 중 한 곳에서 단서를 확인합니다. 이어서 행동 턴에 SNS 계정의 영향력과 신뢰도를 조절합니다.</p>
+    <p>미디어를 보고 주문하세요. 거래 턴 안에서 여러 번 체결할 수 있습니다. 모두 거래 턴을 종료하면 신문, 단톡방, 커뮤니티 중 한 곳에서 단서를 확인한 뒤 행동 턴으로 넘어갑니다.</p>
     <p>SGJ와 CYC의 기본 영향력은 각각 15~50%입니다. 언론과 유튜버의 신뢰도는 100%입니다. 계정 특수 보도는 그 라운드의 영향력에만 반영됩니다.</p>
     <p>일반 SNS의 영향력과 신뢰도는 합계 50%로 시작합니다. 종목 글에 시장이 반응할 확률은 유효 영향력이 정하고, 신뢰도는 미디어의 계정 보도와 제보에 쓰입니다. 차트는 라운드 정산이 끝나면 갱신됩니다.</p>
     <p>기본 영향력이 100%를 넘거나 0% 아래로 내려가면 다음 라운드에 계정 활동이 바뀝니다.</p>
@@ -90,11 +90,12 @@ const presenterTiles=new Map([
 ]);
 
 function broadcast(){
-  const {symbol,title,name,kind,format,cause,caption,trust}=view.broadcast;
+  const {symbol,title,name,kind,format,cause,caption,trust,stockTrend}=view.broadcast;
   const local=symbol===null&&!cause;
   const news=kind==='news';
   const tile=presenterTiles.get(name)??(kind==='recap'?3:0);
-  const label=cause?influenceTopic(cause.sign):local?'생활 소식':news?'속보':'새 영상';
+  const label=cause?influenceTopic(cause.sign):stockTrend?(stockTrend>0?'종목 호재':'종목 악재'):local?'생활 소식':news?'속보':'새 영상';
+  const labelAttrs=cause?` class="influence-tag" data-trend="${cause.sign}"`:stockTrend?` class="stock-trend" data-trend="${stockTrend}"`:'';
   return `<section class="market-broadcast media-${kind}" aria-labelledby="media-title">
     ${news?'':`<div class="media-portrait" role="img" aria-label="${esc(name)} 진행자" style="--presenter-x:${tile%3*50}%;--presenter-y:${Math.floor(tile/3)*100}%"></div>`}
     <div class="broadcast-top"><strong id="media-title">${news?'':'<span class="video-service">▶ 유튜브</span>'}${esc(name)}${news?' <i>LIVE</i>':''}</strong>
@@ -103,7 +104,7 @@ function broadcast(){
     </div>
     ${local?`<div class="broadcast-local off-topic-tile" aria-hidden="true" style="--idle-x:${title.includes('고라니')?200/3:100}%;--idle-y:100%"></div>`:''}
     ${news?'':`<div class="video-transport" aria-hidden="true"><div class="video-track"></div><div class="video-controls"><span>▶</span><span>🔊</span><span class="video-screen">⛶</span></div></div>`}
-    <div class="broadcast-caption"><div><small${cause?` class="influence-tag" data-trend="${cause.sign}"`:''}>${label}</small><span>${esc(format)} · R${view.round}</span></div>
+    <div class="broadcast-caption"><div><small${labelAttrs}>${label}</small><span>${esc(format)} · R${view.round}</span></div>
     <h2>${esc(title)}</h2>${caption?`<p>${esc(caption)}</p>`:''}</div>
   </section>`;
 }
@@ -327,7 +328,7 @@ function quote(nextOrders=orders){
 }
 
 function canTrade(){
-  return view?.phase==='trade'&&!view.own.tradeCommitted;
+  return view?.phase==='trade'&&!view.players[view.own.i].ready;
 }
 
 function selectOrderStock(index){
@@ -362,17 +363,22 @@ function orderEstimate({amount,cash,error}){
     ${error?`<small>${esc(error)}</small>`:`<small>체결 후 현금 ${money(cash)}원</small>`}`;
 }
 
+function filledOrders(){
+  const fills=view.own.tradeFills;
+  if(!fills)return '';
+  const lines=stocks.flatMap(({name},i)=>[
+    ...(fills.buy[i]?[`${name} 매수 ${fills.buy[i]}주`]:[]),...(fills.sell[i]?[`${name} 매도 ${fills.sell[i]}주`]:[]),
+  ]);
+  return lines.length?`<div class="trade-fills"><h3>이번 턴 체결 내역</h3><p class="filled-orders">${lines.join(' · ')}</p></div>`:'';
+}
+
 function tradeDesk(){
   if(view.phase!=='trade')return '';
   if(!canTrade()){
     const ready=view.players.filter(player=>player.ready).length;
-    const filled=view.own.tradeOrders?.flatMap((quantity,i)=>quantity?
-      [`${stocks[i].name} ${quantity>0?'매수':'매도'} ${Math.abs(quantity)}주`]:[]);
     return `<section class="market-panel trade-desk trade-locked" id="trade-desk"><div>
-      <h2>주문 확정 완료</h2><span>체결 후 현금 <b>${money(view.own.cash)}원</b></span>
-      ${filled?`<p class="filled-orders">${filled.length?filled.join(' · '):'이번 라운드 주문 없음'}</p>`:''}</div>
-      ${view.players[view.own.i].ready?`<p role="status">거래 종료 ${ready}/${view.players.length}명 · 다른 참가자 대기 중</p>`:
-        button('endTrade','거래 턴 종료','','primary')}
+      <h2>거래 턴 종료</h2><span>보유 현금 <b>${money(view.own.cash)}원</b></span>${filledOrders()}</div>
+      <p role="status">거래 종료 ${ready}/${view.players.length}명 · 다른 참가자 대기 중</p>
     </section>`;
   }
   const price=view.prices[chartStock];
@@ -409,11 +415,13 @@ function tradeDesk(){
       <div class="order-estimate" id="order-estimate" aria-live="polite">${orderEstimate(preview)}</div>
       <button class="order-stage" id="order-stage" type="submit" ${preview.next?'':'disabled'}>${buying?'매수':'매도'} 주문 ${orders[chartStock]?'변경':'담기'}</button>
     </form>
-    <div class="order-batch"><h3>이번 라운드 주문</h3>
+    <div class="order-batch"><h3>담은 주문</h3>
       ${queued.length?`<ul>${queued.map(({amount,i})=>`<li><b>${stocks[i].name}</b><span class="${amount>0?'up':'down'}">${amount>0?'매수':'매도'} ${Math.abs(amount)}주</span>
         <span>${money(Math.abs(amount)*view.prices[i])}원</span>${button('order-remove','취소',`data-i="${i}" aria-label="${stocks[i].name} 주문 취소"`)}</li>`).join('')}</ul>`:'<p>담은 주문이 없습니다.</p>'}
-      ${error?`<p class="order-warning">${esc(error)}</p>`:''}<div class="batch-confirm"><span>확정 후 현금 <b>${money(quote().cash)}원</b></span>
-      ${button('trade',queued.length?`주문 ${queued.length}건 확정`:'주문 없이 확정','','primary')}</div>
+      ${error?`<p class="order-warning">${esc(error)}</p>`:''}<div class="batch-confirm">
+      ${queued.length?`<span>확정 후 현금 <b>${money(quote().cash)}원</b></span>${button('trade',`주문 ${queued.length}건 확정`,'','primary')}`:''}
+      ${button('endTrade','거래 턴 종료',queued.length?'disabled':'',queued.length?'':'primary')}</div>
+      ${filledOrders()}
     </div></div></div></section>`;
 }
 
@@ -622,6 +630,7 @@ function useView(next){
   const stage=next.round+':'+next.phase;
   const openIntel=next.phase==='intel'&&stage!==phaseKey;
   if(stage!==phaseKey){orders=emptyOrders();actions=emptyActions();orderSide='buy';orderQuantity='1';phaseKey=stage}
+  else if(next.phase==='trade'&&next.own.tradeRevision!==view?.own.tradeRevision){orders=emptyOrders();orderQuantity='1';}
   view=next;
   render();
   if(openIntel)app.querySelector('#anonymous-tips')?.scrollIntoView({block:'start'});
@@ -779,11 +788,19 @@ app.addEventListener('click',async event=>{
       render();
     }else if(act==='clear-gesture'){actions[i].fill(0);render()}
     else if(act==='watch')await submit(act,{symbol:view.players[view.own.i].watch===i?null:i});
-    else if(act==='trade')await submit(act,{orders});
+    else if(act==='trade'){
+      if(canTrade()&&orders.some(Boolean))await submit(act,{orders,tradeRevision:view.own.tradeRevision});
+    }else if(act==='endTrade'){
+      if(canTrade()&&!orders.some(Boolean))await submit(act,{tradeRevision:view.own.tradeRevision});
+    }
     else if(act==='readIntel')await submit(act,{source:button.dataset.source});
     else if(act==='influence')await submit(act,{actions});
     else await submit(act);
-  }catch(e){error=e.message;render()}finally{
+  }catch(e){
+    error=e.message;
+    if(online&&['trade','endTrade'].includes(act)){busy=false;await refresh();}
+    render();
+  }finally{
     busy=false;
     if(event.detail===0){
       const focus={gesture:`[data-i="${i}"][data-j="${j}"]`,'order-side':`[data-side="${button.dataset.side}"]`,
