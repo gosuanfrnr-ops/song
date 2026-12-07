@@ -1,4 +1,7 @@
 import {editorial,neutralEditorial} from './editorial.js?v=community-mood';
+import {createBroadcast,publicBroadcast,credibility} from './market-media.js?v=market-turns';
+import {createTips} from './market-tips.js?v=market-turns';
+import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=market-turns';
 
 export const stocks = [
   {symbol:'NDV', name:'엔디비움', industry:'AI 반도체', price:140_000},
@@ -36,11 +39,15 @@ const ownersByPlatform = [
 ];
 
 export const gestures = [
-  {id:'compliments',label:'선플',points:1}, {id:'likes',label:'좋아요',points:2}, {id:'reposts',label:'리포스트',points:5},
-  {id:'insults',label:'악플',points:-1}, {id:'rumors',label:'루머',points:-2}, {id:'reports',label:'신고',points:-5},
+  {id:'compliments',label:'선플',cost:2,stat:'influence',points:2}, {id:'reposts',label:'리포스트',cost:3,stat:'influence',points:3},
+  {id:'likes',label:'좋아요',cost:2,stat:'trust',points:2}, {id:'praise',label:'칭찬 댓글',cost:3,stat:'trust',points:3},
+  {id:'insults',label:'악플',cost:2,stat:'influence',points:-2}, {id:'reports',label:'신고',cost:3,stat:'influence',points:-3},
+  {id:'dislikes',label:'싫어요',cost:2,stat:'trust',points:-2}, {id:'negative',label:'부정적 댓글',cost:3,stat:'trust',points:-3},
 ];
-const legacyGestures=[{id:'likes',points:1},{id:'reposts',points:2},...gestures.slice(3,5)];
-const gesturesFor=row=>row.length===legacyGestures.length?legacyGestures:gestures;
+const formerGestures=[['compliments',1],['likes',2],['reposts',5],['insults',-1],['rumors',-2],['reports',-5]];
+const olderGestures=[['likes',1],['reposts',2],['insults',-1],['rumors',-2]];
+const legacyGestures=[olderGestures,formerGestures].map(list=>list.map(([id,points])=>({id,points,cost:Math.abs(points),stat:'influence'})));
+const gesturesFor=row=>legacyGestures.find(list=>list.length===row.length)??gestures;
 export const totalRounds = 12;
 export const startCash = 1_000_000;
 export const influencePerRound = 10;
@@ -51,8 +58,6 @@ const replayCount=3;
 const replayWeight=.20;
 const replayAgeDecay=.80;
 const replayMoveLimit=5;
-const initialInfluenceBias=30;
-const initialInfluenceRange=21;
 const pick = (list, rng) => list[Math.floor(rng()*list.length)];
 const bounded = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const integer = (n, lo, hi) => Number.isInteger(n) && n>=lo && n<=hi;
@@ -143,11 +148,10 @@ const voices = [
 export const emptyOrders = () => stocks.map(() => 0);
 export const emptyActions = () => accounts.map(() => gestures.map(() => 0));
 export const actionCost = matrix => matrix.reduce((sum,row) =>
-  sum+gesturesFor(row).reduce((n,gesture,i)=>n+row[i]*Math.abs(gesture.points),0),0);
+  sum+gesturesFor(row).reduce((n,gesture,i)=>n+row[i]*gesture.cost,0),0);
 
 export function changeTrust(value, delta) {
-  const next = Math.max(1, value+delta);
-  return (next-1)%100+1;
+  return bounded(value+delta,0,100);
 }
 
 function story(game,symbol,channel,direction,rng){
@@ -204,20 +208,32 @@ function drawAccountPost(game,account,accountTrend,rng){
 }
 
 function startRound(game, rng) {
-  const {owners}=marketSettings(game);
+  prepareNetwork(game,rng);
+  const crackPosts=runCracks(game,stocks,shuffled,rng);
+  const {owners}=game;
   const symbols=shuffled(stocks.map((_,i)=>i),rng), directions=roundDirections(rng);
   const news=story(game,symbols[0],'news',directions[0],rng);
-  game.broadcast={symbol:news.symbol,title:news.symbol===null?news.body:stocks[news.symbol].name+' · '+news.body,
-    direction:news.direction,impact:news.impact};
+  game.broadcast=createBroadcast(game,news,stocks,rng);
+  if(game.broadcast.cause){
+    const balance=directions.slice(1).reduce((sum,sign)=>sum+(Math.abs(sign)===1?sign:0),0);
+    if(Math.abs(balance)>1){
+      const majority=Math.sign(balance);
+      const index=directions.findIndex((sign,i)=>i>0&&sign===majority);
+      directions[index]=-majority;
+    }
+  }
   game.posts = accounts.map((_,i) => {
+    if(crackPosts[i])return crackPosts[i];
     const mood=directions[i+1];
     if(Math.abs(mood)===2)return drawAccountPost(game,i,Math.sign(mood),rng);
     const {symbol,body,direction,impact,index}=story(game,symbols[i+1],channels[i],mood,rng);
     const voice = voices[i];
     const heading=i===0&&symbol===0&&index===0?'오늘 데일리룩에 그래픽카드 💅':
       pick(direction===0?voice.idle:direction>0?voice.good:voice.bad,rng);
-    return {symbol,title:heading,account:i,roll:rng(),artVariant:index%3,voice:heading,direction,impact,
-      caption:(body+' '+owners[i].signature).trim()};
+    const edition=game.accountEditions[i];
+    const title=edition?heading.replace(/[♡☆💗]/gu,'').trim():heading;
+    return {symbol,title,account:i,roll:rng(),artVariant:index%3,voice:title,direction,impact,
+      caption:updatedCaption(i,(body+' '+(edition?'':owners[i].signature)).trim(),edition)};
   });
   game.players.forEach(player => {
     player.gauge=influencePerRound;
@@ -231,13 +247,12 @@ function startRound(game, rng) {
 
 export function createMarket(names, rng = Math.random) {
   require(Array.isArray(names)&&integer(names.length,1,10),'참가 인원은 1~10명입니다.');
+  const stats=accounts.map(()=>splitStats(50,rng));
   const game = {
     round:1,total:totalRounds,phase:'trade',priceScale:moneyScale,prices:stocks.map(stock=>stock.price),history:[],
-    trusts:accounts.map(()=>15+Math.floor(rng()*72)),
-    broadcastInfluence:5+Math.floor(rng()*6),
-    influences:accounts.map(()=>initialInfluenceBias+Math.floor(rng()*initialInfluenceRange)),
+    trusts:stats.map(({trust})=>trust),influences:stats.map(({influence})=>influence),
     owners:ownersByPlatform.map(list=>pick(list,rng)),
-    players:names.map(name=>({name,cash:startCash,shares:emptyOrders(),gauge:0})),
+    players:names.map(name=>({name,cash:startCash,shares:emptyOrders(),basis:emptyOrders(),gauge:0})),
   };
   startRound(game,rng);
   return game;
@@ -249,6 +264,9 @@ function ensureCurrency(game){
   const reprice=prices=>prices.map(price=>price*scale);
   game.prices=reprice(game.prices);
   for(const player of game.players)player.cash*=scale;
+  for(const player of game.players){
+    if(player.basis)player.basis=player.basis.map(cost=>cost===null?null:cost*scale);
+  }
   for(const report of game.history){
     report.before=reprice(report.before);
     report.prices=reprice(report.prices);
@@ -260,11 +278,22 @@ function marketSettings(game){
   // Sessions created before influence was introduced keep their original account owners.
   const seed=game.players.map(player=>player.name).join('/').split('').reduce((n,char)=>(n*31+char.charCodeAt(0))>>>0,0);
   return {
-    broadcastInfluence:game.broadcastInfluence??5+seed%6,
-    influences:accounts.map((_,i)=>game.influences?.[i]??initialInfluenceBias+(seed>>>(i*4))%initialInfluenceRange),
-    trusts:accounts.map((_,i)=>game.trusts?.[i]??15+(seed>>>(i*4))%72),
+    broadcastInfluence:game.broadcastInfluence??game.outletInfluences?.[0]??5+seed%6,
+    influences:accounts.map((_,i)=>game.influences?.[i]??1+(seed>>>(i*4))%49),
+    trusts:accounts.map((_,i)=>game.trusts?.[i]??50-(1+(seed>>>(i*4))%49)),
     owners:accounts.map(({handle},i)=>game.owners?.[i]??{handle,signature:''}),
   };
+}
+
+function prepareNetwork(game,rng){
+  const settings=marketSettings(game);
+  game.influences=settings.influences;
+  game.trusts=settings.trusts;
+  game.owners=settings.owners;
+  game.outletInfluences??=Array.from({length:2},()=>15+Math.floor(rng()*36));
+  game.lastExposure??=accounts.map(()=>-99);
+  game.trustMomentum??=accounts.map(()=>0);
+  game.accountEditions??=accounts.map(()=>0);
 }
 
 export function tradeQuote(cash, shares, prices, orders) {
@@ -277,9 +306,10 @@ export function tradeQuote(cash, shares, prices, orders) {
 }
 
 export function postMove(trust, direction, impact, roll) {
-  if(trust<=35 && roll < (36-trust)/210) return -direction*impact*(1.15+(35-trust)/40);
-  if(trust<40 && roll>(trust/100+.33)) return 0;
-  return direction*impact*(trust/100)**1.35;
+  const {reversal,quiet,weight}=credibility(trust);
+  if(roll<reversal)return -direction*impact*(1.15+(35-trust)/40);
+  if(roll>quiet)return 0;
+  return direction*impact*weight;
 }
 
 const reactionWeights=[.40,.47,.54,.61,.68,.75];
@@ -288,8 +318,9 @@ export function marketReaction(influence, strength, rng=Math.random){
   return reactionWeights.reduce((sum,weight)=>sum+(rng()*100<influence?strength*weight:0),0);
 }
 
-const openPost=({symbol,title,account,voice,caption,direction,artVariant,accountTrend,meme})=>({
+const openPost=({symbol,title,account,voice,caption,direction,artVariant,accountTrend,meme,comments})=>({
   symbol,title,account,voice,caption,
+  ...(comments?.length?{comments:clone(comments)}:{}),
   ...(accountTrend?{accountTrend}:{}),
   ...(Number.isInteger(artVariant)?{art:{tone:direction===0?'idle':direction>0?'upbeat':'downbeat',variant:artVariant,
     ...(Number.isInteger(meme)?{meme}:{}),
@@ -298,7 +329,7 @@ const openPost=({symbol,title,account,voice,caption,direction,artVariant,account
 const snapshotRounds = [3,6,9];
 
 function revealInfluence(game){
-  const previous = game.round===4?3:game.round===10?9:game.round===6&&game.phase==='result'?6:null;
+  const previous = game.round===4?3:game.round===10?9:game.round===6&&['result','tip'].includes(game.phase)?6:null;
   if(previous===null)return null;
   const report=game.history.find(item=>item.round===previous);
   return report?.influenceSnapshot?{round:previous,...clone(report.influenceSnapshot)}:null;
@@ -318,29 +349,49 @@ function socialDelta(votes){
 const openAccountEvent=({account,title,caption})=>({account,title,caption});
 
 function applyAccountDelta(game,deltas,account,change){
-  const previous=game.influences[account];
-  const next=bounded(previous+change,1,100);
-  game.influences[account]=next;
-  deltas[account]+=next-previous;
-  return Math.sign(next-previous);
+  game.influences[account]+=change;
+  deltas[account]+=change;
+  return Math.sign(change);
 }
 
+const replayVoices=[
+  ['저장해 둔 제가 맞았네요','이거 저장했던 사람 저예요…'],['이웃님 후기 다시 읽었습니다','이웃님, 이번에는 한 번 더 확인할게요'],
+  ['이 글 타래 다시 돈다','아 이거 지금 보니 쎄함'],['다시 스크랩하고 가요…☆','일촌이라도 이건 다시 봐야겠어여 ㅠ'],
+  ['덬들 이 글 다시 보자','덬들 이 후기 이제 좀 다르게 보이지 않아?'],['옛날 글 다시 떴다 ㅋㅋ','이 글 믿고 들어간 갤러 있냐'],
+];
+
 function replayPastPosts(game,deltas,moves,rng){
-  const replayMoves=stocks.map(()=>0), replays=[];
+  const replayMoves=stocks.map(()=>0), picked=[];
   for(const [account,delta] of deltas.entries()){
     if(!delta)continue;
     const eligible=game.history.flatMap(({round,posts})=>(posts??[]).flatMap(post=>
-      post.account===account&&integer(post.symbol,0,stocks.length-1)?[{round,symbol:post.symbol}]:[]));
-    if(!eligible.length)continue;
-    const posts=shuffled(eligible,rng).slice(0,replayCount);
-    for(const {round,symbol} of posts){
-      const age=game.round-round;
-      replayMoves[symbol]+=delta*replayWeight*replayAgeDecay**(age-1);
+      post.account===account&&!post.deleted&&post.marketSignal!==0&&integer(post.symbol,0,stocks.length-1)?[{round,post}]:[]));
+    for(const {round,post} of shuffled(eligible,rng).slice(0,replayCount)){
+      const sign=Math.sign(post.marketSignal??(post.art?.tone==='downbeat'?-1:1));
+      const amount=sign*delta*replayWeight*replayAgeDecay**(game.round-round-1);
+      replayMoves[post.symbol]+=amount;
+      picked.push({account,round,post,amount,trend:Math.sign(delta)});
     }
-    replays.push({account,trend:Math.sign(delta),posts});
+  }
+  const withReplay=(i,amount)=>movePrice(game.prices[i],moves[i]+bounded(amount,-replayMoveLimit,replayMoveLimit));
+  const groups=new Map();
+  for(const {account,round,post,amount,trend} of picked){
+    const {symbol}=post;
+    const final=withReplay(symbol,replayMoves[symbol]);
+    const without=withReplay(symbol,replayMoves[symbol]-amount);
+    if(final===without||final===withReplay(symbol,0))continue;
+    const reaction=final>without?'상승 쪽으로 기울었다':'하락 쪽으로 기울었다';
+    const change=final-game.prices[symbol];
+    const market=change>0?'오늘은 올랐네':change<0?'오늘은 내렸네':'오늘 종가는 그대로네';
+    const source=game.broadcast.cause?.account===account?` ${game.broadcast.media.name} 보고 다시 왔는데,`:' 다시 보니까';
+    const topic=(post.voice||post.title||'지난 후기').slice(0,28);
+    const comment=`${replayVoices[account][trend>0?0:1]}.${source} ${stocks[symbol].name} 얘기한 ‘${topic}’ 글까지 다시 돌더니 ${reaction}고 하네요. ${market}.`;
+    (post.comments??=[]).push({id:`replay-${game.round}-${account}-${round}`,round:game.round,trend,name:'다시 읽은 네티즌',text:comment});
+    if(!groups.has(account))groups.set(account,{account,trend,posts:[]});
+    groups.get(account).posts.push({round,symbol,trend:Math.sign(final-without)});
   }
   replayMoves.forEach((move,i)=>{moves[i]+=bounded(move,-replayMoveLimit,replayMoveLimit);});
-  return replays;
+  return [...groups.values()];
 }
 
 function movePrice(price,move){
@@ -351,26 +402,37 @@ function movePrice(price,move){
 }
 
 function settle(game, rng) {
+  prepareNetwork(game,rng);
   const settings=marketSettings(game);
   const noActions=gestures.map(()=>0);
   const rows=accounts.map((_,i)=>game.players.map(player=>player.action[i]??noActions));
-  const votes=rows.map(list=>list.map(row=>gesturesFor(row).reduce((sum,gesture,j)=>sum+row[j]*gesture.points,0)));
+  const votes=stat=>rows.map(list=>list.map(row=>gesturesFor(row).reduce((sum,gesture,j)=>
+    sum+(gesture.stat===stat?row[j]*gesture.points:0),0)));
   const reactions=rows.map(list=>{
     const counts=Object.fromEntries(gestures.map(({id})=>[id,0]));
+    counts.rumors=0;
     for(const row of list)gesturesFor(row).forEach(({id},i)=>{counts[id]+=row[i];});
     return counts;
   });
-  game.trusts=settings.trusts.map(trust=>changeTrust(trust,Math.floor(rng()*7)-3));
-  const drifted=settings.influences.map(influence=>bounded(influence+Math.floor(rng()*7)-3,1,100));
-  game.influences=drifted.map((influence,i)=>bounded(influence+socialDelta(votes[i]),1,100));
+  const trustVotes=votes('trust'), influenceVotes=votes('influence');
+  game.trusts=settings.trusts.map((trust,i)=>changeTrust(trust,Math.floor(rng()*7)-3+socialDelta(trustVotes[i])));
+  game.trusts.forEach((trust,i)=>{game.trustMomentum[i]+=trust-settings.trusts[i];});
+  const drifted=settings.influences.map(influence=>influence+Math.floor(rng()*7)-3);
+  game.influences=drifted.map((influence,i)=>influence+socialDelta(influenceVotes[i]));
   const deltas=game.influences.map((influence,i)=>influence-drifted[i]);
   const moves=stocks.map(()=>0);
   const verified=game.broadcast;
-  const newsMove=marketReaction(settings.broadcastInfluence,verified.direction*verified.impact,rng);
-  if(verified.symbol!==null)moves[verified.symbol]+=newsMove;
+  const overlay=verified.cause;
+  if(!overlay){
+    const newsMove=marketReaction(verified.media?.influence??settings.broadcastInfluence,verified.direction*verified.impact,rng);
+    if(verified.symbol!==null)moves[verified.symbol]+=newsMove;
+  }
   for(const post of game.posts){
     const strength=postMove(game.trusts[post.account],post.direction,post.impact,post.roll);
-    const move=marketReaction(game.influences[post.account],strength,rng);
+    const temporary=overlay?.account===post.account?overlay.delta:0;
+    const effective=game.influences[post.account]+temporary;
+    const move=marketReaction(bounded(effective,0,100),strength,rng);
+    post.marketSignal=move;
     if(post.symbol!==null)moves[post.symbol]+=move;
   }
   for(const post of game.posts){
@@ -379,16 +441,26 @@ function settle(game, rng) {
   const accountEvents=game.accountEvents?.map(event=>({...openAccountEvent(event),
     trend:applyAccountDelta(game,deltas,event.account,event.delta),
   }));
+  game.pendingCracks??={};
+  game.influences.forEach((influence,i)=>{
+    if(influence>100||influence<0)game.pendingCracks[i]??=influence>100?'upper':'lower';
+  });
+  if(overlay)deltas[overlay.account]+=overlay.delta;
   const replays=replayPastPosts(game,deltas,moves,rng);
   const before=game.prices;
   game.prices=before.map((price,i)=>movePrice(price,moves[i]));
+  for(const post of game.posts){
+    const i=post.symbol;
+    if(i!==null&&game.prices[i]===movePrice(before[i],moves[i]-post.marketSignal))post.marketSignal=0;
+  }
   const changes=game.prices.map((price,i)=>Number(((price/before[i]-1)*100).toFixed(1)));
   game.history.push({round:game.round,before:[...before],prices:[...game.prices],changes,
-    posts:game.posts.map(post=>({...openPost(post),reactions:reactions[post.account]})),
+    posts:game.posts.map(post=>({...openPost(post),marketSignal:post.marketSignal,reactions:reactions[post.account]})),
     ...(accountEvents?.length?{accountEvents}:{}),replays,
-    ...(snapshotRounds.includes(game.round)?{influenceSnapshot:{sgj:settings.broadcastInfluence,social:[...game.influences]}}:{}),
+    ...createTips(game.trusts,game.history,settings.owners.map(({handle})=>handle),rng),
+    ...(snapshotRounds.includes(game.round)?{influenceSnapshot:{sgj:game.outletInfluences[0],cyc:game.outletInfluences[1],social:[...game.influences]}}:{}),
   });
-  game.phase=game.round===(game.total??totalRounds)?'end':'result';
+  game.phase=game.round===(game.total??totalRounds)?'end':'tip';
 }
 
 export function marketAction(game, index, input, rng = Math.random) {
@@ -403,6 +475,13 @@ export function marketAction(game, index, input, rng = Math.random) {
     require(game.phase==='trade'&&!player.trade,'아직 거래할 수 없거나 주문이 확정됐습니다.');
     require(input.perk==null,'이 거래에는 주식 주문만 입력할 수 있습니다.');
     const quote=tradeQuote(player.cash,player.shares,game.prices,input.orders);
+    const basis=holdingBasis(player);
+    player.basis=quote.shares.map((quantity,i)=>{
+      if(!quantity)return 0;
+      const order=input.orders[i];
+      if(basis[i]===null)return null;
+      return order>=0?basis[i]+order*game.prices[i]:basis[i]*quantity/player.shares[i];
+    });
     Object.assign(player,quote);
     player.trade=true;
     if(game.players.every(p=>p.trade))game.phase='action';
@@ -411,14 +490,14 @@ export function marketAction(game, index, input, rng = Math.random) {
     const actions=input.actions;
     const gauge=Math.min(player.gauge,influencePerRound);
     require(Array.isArray(actions)&&(actions.length===accounts.length||(game.posts.length===4&&actions.length===4))&&actions.every(row=>
-      Array.isArray(row)&&(row.length===gestures.length||row.length===legacyGestures.length)&&row.every(n=>integer(n,0,gauge))), '영향력 배분을 확인하세요.');
+      Array.isArray(row)&&row.length===gesturesFor(row).length&&row.every(n=>integer(n,0,gauge))), '영향력·신뢰도 배분을 확인하세요.');
     const spent=actionCost(actions);
     require(spent<=gauge,'영향력 게이지가 부족합니다.');
     player.gauge=0;
     player.action=clone(actions);
     if(game.players.every(p=>p.action))settle(game,rng);
   }else if(input.action==='next'){
-    require(game.phase==='result'&&index===0,'방장만 다음 라운드를 진행할 수 있습니다.');
+    require(['result','tip'].includes(game.phase)&&index===0,'방장만 다음 라운드를 진행할 수 있습니다.');
     game.round++;
     startRound(game,rng);
   }else require(false,'지원하지 않는 행동입니다.');
@@ -428,21 +507,32 @@ function worth(player,prices){
   return player.cash+player.shares.reduce((sum,n,i)=>sum+n*prices[i],0);
 }
 
+const holdingBasis=player=>player.basis??player.shares.map(quantity=>quantity?null:0);
+
 export function marketView(game,index){
   ensureCurrency(game);
   const player=game.players[index];
   const settings=marketSettings(game);
-  const publicStory=({symbol,title})=>({symbol,title});
+  const removed=new Set(game.history.flatMap(report=>(report.posts??[]).filter(post=>post.deleted)
+    .map(post=>`${report.round}:${post.account}`)));
+  const history=game.history.map(({influenceSnapshot,trustSnapshot,tipKeys,posts,replays,...record})=>({
+    ...clone(record),
+    ...(posts?{posts:posts.map(({marketSignal,...post})=>clone(post))}:{}),
+    ...(replays?{replays:replays.flatMap(replay=>{
+      const surviving=replay.posts.filter(post=>!removed.has(`${post.round}:${replay.account}`));
+      return surviving.length?[{...replay,posts:clone(surviving)}]:[];
+    })}:{}),
+  }));
   return {
     round:game.round,total:game.total??(game.phase==='end'?game.round:totalRounds),phase:game.phase,
-    prices:[...game.prices],history:game.history.map(({influenceSnapshot,...publicRecord})=>clone(publicRecord)),
-    broadcast:publicStory(game.broadcast),
+    prices:[...game.prices],history,
+    broadcast:publicBroadcast(game.broadcast),
     posts:game.posts.map(openPost),
     accountEvents:(game.accountEvents??[]).map(openAccountEvent),
     influenceReveal:revealInfluence(game),
     owners:settings.owners.map(owner=>owner.handle),
     players:game.players.map((p,i)=>({name:p.name,i,watch:p.watch??null,ready:game.phase==='trade'?Boolean(p.trade):Boolean(p.action)})),
-    own:player?{i:index,cash:player.cash,shares:[...player.shares],
+    own:player?{i:index,cash:player.cash,shares:[...player.shares],basis:[...holdingBasis(player)],
       gauge:player.action?0:Math.min(influencePerRound,player.gauge),worth:worth(player,game.prices)}:null,
     ranking:game.phase==='end'?game.players.map((p,i)=>({name:p.name,i,worth:worth(p,game.prices)}))
       .sort((a,b)=>b.worth-a.worth):null,
@@ -461,7 +551,7 @@ export function playBots(game,rng=Math.random){
       const toSell=player.shares.flatMap((n,j)=>n&&rng()<.35?[j]:[]);
       for(const j of toSell)orders[j]=-Math.ceil(player.shares[j]/2);
       const goodPosts=game.posts.filter(post=>post.direction>0);
-      const prefer=i%3===1&&game.broadcast.direction>0?game.broadcast.symbol:
+      const prefer=i%3===1&&game.broadcast.symbol!==null&&game.broadcast.direction>0?game.broadcast.symbol:
         i%3===2&&goodPosts.length?pick(goodPosts,rng).symbol:Math.floor(rng()*stocks.length);
       stepWatch(game,i,prefer,rng);
       const cash=player.cash-orders.reduce((sum,n,j)=>sum+n*game.prices[j],0);
@@ -475,12 +565,12 @@ export function playBots(game,rng=Math.random){
       if(budget>=1){
         const negative=desired?.direction===-1||(!desired&&rng()<.35);
         const row=actions[desired?.account??Math.floor(rng()*accounts.length)];
-        const offset=negative?3:0;
+        const offset=(negative?4:0)+(rng()<.42?2:0);
         let points=Math.floor(budget*(.35+rng()*.66));
-        for(const i of [2,1,0]){
-          const cost=Math.abs(gestures[offset+i].points);
-          row[offset+i]=Math.floor(points/cost);
-          points%=cost;
+        while(points>=2){
+          const choice=offset+Number(points>=3&&points!==4);
+          row[choice]++;
+          points-=gestures[choice].cost;
         }
       }
       marketAction(game,i,{...meta,action:'influence',actions},rng);

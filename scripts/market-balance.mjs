@@ -43,8 +43,9 @@ function match(seed,size,variant) {
     const lead=game.posts.find(post=>post.direction===direction&&game.players[0].shares[post.symbol]>0);
     if(variant!=='observe'&&lead){
       const points=Math.min(10,game.players[0].gauge);
-      actions[lead.account][direction>0?2:5]=Math.floor(points/5);
-      actions[lead.account][direction>0?0:3]=points%5;
+      const offset=direction>0?0:4;
+      actions[lead.account][offset]=2;
+      actions[lead.account][offset+1]=2;
       spent+=points;
     }
     act(game,0,'influence',{actions},rngFor(seed*13+round*1511));

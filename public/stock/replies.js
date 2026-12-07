@@ -184,10 +184,17 @@ const compliments=[
 ];
 
 export function postReplies(account,round,symbol,reactions){
+  reactions??={};
   const style=voices[account];
   const offset=round*17+(symbol??7)*11+account*5;
+  const criticism=[['협찬이면 본문에 표시해 주세요.','이 리뷰는 기준부터 설명해 주면 좋겠어요.'],
+    ['이웃님, 출처 링크를 확인하고 싶습니다.','처음 올라온 사진과 비교해 봤으면 합니다.'],
+    ['캡처 말고 원출처 좀.','정정이 필요해 보이는데 타래에 추가 가능?'],
+    ['일촌이라도 사진 날짜는 보고 싶어여.','쪽지 말고 공개 방명록에서 설명해 주세여.'],
+    ['덬들, 협찬 여부 확인한 덬 있어?','이 후기랑 공지 내용이 왜 다른지 궁금함.'],
+    ['원본 찍은 날짜부터 까라.','인증 댓글 핀으로 박아라. 스크롤 뭔데.']];
   const options=[['insults',symbol===null?style.idleInsults:style.insults],
-    ['rumors',rumorTopics],['compliments',compliments[account]]];
+    ['rumors',rumorTopics],['compliments',compliments[account]],['praise',compliments[account]],['negative',criticism[account]]];
   const lists=options.map(([kind,choices],k)=>{
     const count=reactions[kind]??0;
     return Array.from({length:Math.min(count,choices.length)},(_,i)=>({

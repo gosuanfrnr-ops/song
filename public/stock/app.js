@@ -1,8 +1,8 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=community-mood';
-import {postReplies} from './replies.js?v=feed-mix';
+} from './engine.js?v=market-turns';
+import {postReplies} from './replies.js?v=market-turns';
 
 const app=document.querySelector('#market');
 const profile=document.querySelector('#feed-profile');
@@ -18,11 +18,15 @@ const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 const money=n=>n.toLocaleString('ko-KR');
 const signed=n=>(n>0?'+':'')+String(n);
 const color=n=>n>0?'up':n<0?'down':'flat';
-const steps={trade:'거래',action:'행동',result:'시세 공개',end:'최종 정산'};
+const steps={trade:'거래',action:'행동',result:'시세 공개',tip:'익명의 제보',end:'최종 정산'};
 let game=null, view=null, busy=false, error='', phaseKey='', revision=0, socket=null;
 let orders=emptyOrders(), actions=emptyActions(), orderUnit=1;
 let chartStock=0;
+let chartRound=null;
 let key=read(keyName(code));
+const commentKey='signal-market-seen:'+(online?`${code}:${key}`:'practice');
+let seenComments=new Set();
+try { seenComments=new Set(JSON.parse(read(commentKey))??[]); } catch {}
 try { if(!online&&url.searchParams.get('mode')==='practice')game=JSON.parse(read(practiceKey)); } catch {}
 
 function button(act,label,attrs='',style=''){
@@ -35,12 +39,12 @@ function countOptions(){
 
 function primer(){
   return `<div class="rule-note"><details><summary>게임 규칙</summary>
-    <p>뉴스를 보고 매수·매도를 확정한 뒤, 행동 턴에 SNS 계정의 영향력을 조절하세요. 라운드 끝에 종목별 등락률이 발표됩니다.</p>
-    <p>SGJ 보도의 신뢰도는 100%이고, 영향력은 경기마다 5~10%로 정해집니다. 영향력은 소식에 시장이 반응할 확률입니다. 3라운드 수치는 4라운드에, 6라운드 수치는 6라운드 정산 직후에, 9라운드 수치는 10라운드에 공개됩니다.</p>
-    <p>SNS 운영자와 시작 영향력은 경기마다 무작위로 정합니다. 각 SNS는 30~50%에서 시작합니다. 신뢰도는 비공개이며, 낮으면 게시물의 효과가 약해지거나 방향이 뒤집힐 수 있습니다. 신뢰도 101%는 크랙으로 1%가 됩니다.</p>
+    <p>미디어를 보고 매수·매도를 확정한 뒤, 행동 턴에 SNS 계정의 영향력과 신뢰도를 조절하세요. 종가가 확정되면 익명의 제보가 공개됩니다.</p>
+    <p>SGJ와 CYC의 기본 영향력은 각각 15~50%입니다. 언론과 유튜버의 신뢰도는 100%입니다. 계정 특수 보도는 그 라운드의 영향력에만 반영됩니다.</p>
+    <p>일반 SNS의 영향력과 신뢰도는 합계 50%로 시작합니다. 신뢰도가 낮으면 게시물 효과가 약해지거나 뒤집힐 수 있습니다. 기본 영향력이 100%를 넘거나 0% 아래로 내려가면 다음 라운드에 계정 활동이 바뀝니다.</p>
     <p>SNS 피드는 종목 소식 75%, 잡담 5%, 영향력+와 영향력- 각각 10% 비율로 섞입니다. SGJ는 종목 뉴스나 생활 뉴스를 방송합니다.</p>
-    <p>정산 때 플레이어 행동과 수상·사과문 같은 계정 소식으로 영향력이 달라지면 지난 종목 글이 무작위로 최대 3개 다시 퍼집니다. 영향력과 같은 방향으로 주가에 압력이 생기며 오래된 글은 효과가 약합니다. 잡담과 계정 소식은 재확산 대상에서 제외됩니다.</p>
-    <p>라운드마다 행동 게이지를 ${influencePerRound}점 받습니다. 남은 점수는 라운드가 끝나면 소멸합니다. 같은 계정에 같은 방향으로 행동하면 최대 3%p가 보태집니다.</p>
+    <p>영향력이 바뀌면 과거 종목 글 최대 3개의 효과가 달라집니다. 영향력이 오르면 원래의 호재나 악재가 세지고, 내리면 약해집니다. 오래된 글의 영향은 작고 삭제된 글은 제외됩니다.</p>
+    <p>라운드마다 네티즌력 ${influencePerRound}점을 받습니다. 남은 점수는 라운드가 끝나면 소멸합니다. 참가자들이 같은 능력치에 같은 방향으로 행동하면 최대 3%p가 보태집니다.</p>
     <p>시작 현금 ${money(startCash)}원. ${totalRounds}라운드 종료 시 현금과 주식 평가액의 합을 비교합니다.</p>
   </details></div>`;
 }
@@ -78,20 +82,26 @@ function lobby(){
 }
 
 function broadcast(){
-  const local=view.broadcast.symbol===null;
-  return `<section class="market-broadcast" aria-labelledby="sgj-title">
-    <div class="broadcast-top"><strong id="sgj-title">SGJ <i>LIVE</i></strong>
-      <div class="broadcast-metrics"><span>신뢰도 100%</span></div>
+  const {symbol,title,name,kind,format,avatar,cause,caption,trust}=view.broadcast;
+  const local=symbol===null&&!cause;
+  const news=kind==='news';
+  const label=cause?`계정 특집 · ${influenceTopic(cause.sign)}`:local?'생활 소식':news?'속보':'새 영상';
+  return `<section class="market-broadcast media-${kind}" aria-labelledby="media-title">
+    <div class="broadcast-top"><strong id="media-title">${esc(name)} <i>${news?'LIVE':'▶'}</i></strong>
+      <div class="broadcast-metrics"><span class="media-trust">${news?'✓ ':''}신뢰도 <b>${trust}%</b></span>
+      ${kind==='creator'?'<div class="crowd" aria-hidden="true"><i>🙌</i><i>🙌</i><i>🙌</i></div>':''}</div>
     </div>
-    ${local?`<div class="broadcast-local off-topic-tile" aria-hidden="true" style="--idle-x:${view.broadcast.title.includes('고라니')?200/3:100}%;--idle-y:100%"></div>`:''}
-    <div class="broadcast-caption"><div><small>${local?'생활 소식':'속보'}</small><span>SGJ 앵커 · R${view.round}</span></div><h2>${esc(view.broadcast.title)}</h2></div>
+    ${local?`<div class="broadcast-local off-topic-tile" aria-hidden="true" style="--idle-x:${title.includes('고라니')?200/3:100}%;--idle-y:100%"></div>`:''}
+    ${news?'':`<div class="media-avatar" aria-hidden="true">${esc(avatar)}</div>`}
+    <div class="broadcast-caption"><div><small>${label}</small><span>${esc(format)} · R${view.round}</span></div>
+    <h2>${esc(title)}</h2>${caption?`<p>${esc(caption)}</p>`:''}</div>
   </section>`;
 }
 
 const profileTabs=['사진첩','블로그','타래','미니홈피','익명 게시판','개미 갤러리'];
 const owner=index=>view.owners?.[index]||accounts[index].handle;
 const sectorArt=['ndv','amr','sse','sme','nlp','kpp','tlm'];
-const gestureMarks={compliments:'💬',likes:'♥',reposts:'↻',insults:'✕',rumors:'!',reports:'⚑'};
+const gestureMarks={compliments:'💬',likes:'♥',reposts:'↻',insults:'✕',reports:'⚑',praise:'✦',dislikes:'▼',negative:'−'};
 const influenceTopic=trend=>trend>0?'영향력+':'영향력-';
 
 function cySticker(art){
@@ -137,21 +147,26 @@ function influenceBrief(){
   if(!reveal)return '';
   return `<aside class="influence-brief" aria-label="영향력 특별 공개">
     <div class="section-title"><h2>영향력 특별 공개</h2><span>R${reveal.round} 정산 기준</span></div>
-    <dl><div><dt>SGJ</dt><dd>${reveal.sgj}%</dd></div>${reveal.social.map((n,i)=>
+    <dl><div><dt>SGJ</dt><dd>${reveal.sgj}%</dd></div>${reveal.cyc===undefined?'':`<div><dt>CYC</dt><dd>${reveal.cyc}%</dd></div>`}${reveal.social.map((n,i)=>
       `<div><dt>${accounts[i].platform}</dt><dd>${n}%</dd></div>`).join('')}</dl>
   </aside>`;
 }
 
-function reactionSummary({likes=0,reposts=0,insults=0,rumors=0,compliments=0,reports=0}={}){
+function reactionSummary({likes=0,dislikes=0,reposts=0,insults=0,rumors=0,compliments=0,reports=0,praise=0,negative=0}={},auto=0){
   return `<div class="profile-reactions"><span>♥ 좋아요 <b>${likes}</b></span>
-    <span>↗ 리포스트 <b>${reposts}</b></span><span>댓글 <b>${insults+rumors+compliments}</b></span><span>⚑ 신고 <b>${reports}</b></span></div>`;
+    <span>↗ 리포스트 <b>${reposts}</b></span><span>댓글 <b>${insults+rumors+compliments+praise+negative+auto}</b></span><span>⚑ 신고 <b>${reports}</b></span>${dislikes?`<span>싫어요 <b>${dislikes}</b></span>`:''}</div>`;
 }
 
+const newComments=post=>(post.comments??[]).filter(comment=>comment.round===view.round&&!seenComments.has(comment.id));
+
 function commentThread(post,round){
-  const replies=postReplies(post.account,round,post.symbol,post.reactions);
+  const replies=[...(post.comments??[]).slice().reverse(),...postReplies(post.account,round,post.symbol,post.reactions)];
   if(!replies.length)return '';
-  return `<ul class="profile-comments" aria-label="댓글 목록">${replies.map(reply=>`<li>
-    <div><b>${esc(reply.name)}</b> <small>${gestures.find(gesture=>gesture.id===reply.kind).label}${reply.copies>1?' · '+reply.copies+'건':''}</small></div>
+  const unread=new Set(newComments(post).map(comment=>comment.id));
+  return `<ul class="profile-comments" aria-label="댓글 목록">${replies.map(reply=>`<li ${unread.has(reply.id)?`data-new-id="${reply.id}"`:''}>
+    <div><b>${esc(reply.name)}</b> ${reply.trend?`<small class="influence-tag" data-trend="${reply.trend}">${reply.trend>0?'↑':'↓'} ${influenceTopic(reply.trend)}</small>`:
+      reply.kind?`<small>${gestures.find(gesture=>gesture.id===reply.kind)?.label??'루머'}${reply.copies>1?' · '+reply.copies+'건':''}</small>`:''}
+    ${unread.has(reply.id)?'<b class="new-badge" data-comment-new>NEW</b>':''}</div>
     <p>${esc(reply.text)}</p>
   </li>`).join('')}</ul>`;
 }
@@ -159,16 +174,26 @@ function commentThread(post,round){
 function profileEntry(post, round, expanded=false){
   const chest=accounts[post.account], stock=stocks[post.symbol];
   const title=post.voice||post.title;
+  if(post.deleted)return `<article class="profile-entry profile-account-event ${chest.color}"><div class="profile-copy"><small>R${round}</small><p>삭제된 게시글입니다.</p></div></article>`;
   if(post.accountEvent)return `<article class="profile-entry profile-account-event ${chest.color}">
     <div class="profile-copy"><small>R${round} · 계정 소식</small><h3>${esc(title)}</h3><p>${esc(post.caption)}</p>${reactionSummary()}</div>
   </article>`;
   return `<article class="profile-entry ${chest.color}">
     ${postThumbnail(post)}
-    <div class="profile-copy"><small>R${round} · ${post.accountTrend?influenceTopic(post.accountTrend):stock?.name||'잡담'}</small><h3>${esc(title)}</h3>
-    ${reactionSummary(post.reactions)}
-    ${expanded?`<p>${esc(post.caption)}</p>${post.reactions?commentThread(post,round):''}`:
-      `<details><summary>본문과 댓글 보기</summary><p>${esc(post.caption)}</p>${post.reactions?commentThread(post,round):''}</details>`}
+    <div class="profile-copy"><small>R${round} · ${post.accountTrend?influenceTopic(post.accountTrend):stock?.name||'잡담'}</small>
+    ${newComments(post).length?'<b class="new-badge" data-post-new>NEW 댓글</b>':''}<h3>${esc(title)}</h3>
+    ${reactionSummary(post.reactions,post.comments?.length)}
+    ${expanded?`<div data-auto-read><p>${esc(post.caption)}</p>${commentThread(post,round)}</div>`:
+      `<details data-read-post><summary>본문과 댓글 보기</summary><p>${esc(post.caption)}</p>${commentThread(post,round)}</details>`}
     </div></article>`;
+}
+
+function markComments(container){
+  const entries=container?.querySelectorAll?.('[data-new-id]');
+  if(!entries?.length)return;
+  for(const entry of entries)seenComments.add(entry.dataset.newId);
+  save(commentKey,JSON.stringify([...seenComments]));
+  container.closest('.profile-entry')?.querySelector('[data-post-new]')?.remove();
 }
 
 function showProfile(index){
@@ -191,6 +216,7 @@ function showProfile(index){
     <nav class="profile-tabs" aria-label="계정 둘러보기">${accounts.map((a,i)=>`<button type="button" data-profile="${i}" aria-current="${i===index?'page':'false'}">${a.platform}</button>`).join('')}</nav>
     <div class="profile-archive">${entries.map(({post,round},i)=>profileEntry(post,round,i===0)).join('')}</div>`;
   if(!profile.open)profile.showModal();
+  markComments(profile.querySelector?.('[data-auto-read]'));
   profile.scrollTop=0;
 }
 
@@ -198,15 +224,16 @@ function replaySummary(report){
   if(!report?.replays?.length)return '';
   return `<section class="market-panel replay-summary"><h2>다시 퍼진 종목 글</h2><ul>${report.replays.map(({account,trend,posts})=>
     `<li><button type="button" data-profile="${account}" aria-haspopup="dialog">${accounts[account].platform} · ${esc(owner(account))} ↗</button>
-      <strong class="${color(trend)}">${trend>0?'상승':'하락'} 압력</strong><span>${posts.map(({round,symbol})=>`R${round} ${stocks[symbol].name}`).join(' · ')}</span></li>`).join('')}</ul></section>`;
+      <strong class="influence-tag" data-trend="${trend}">${influenceTopic(trend)}</strong><span>${posts.map(({round,symbol,trend:pressure})=>
+        `<span class="${color(pressure??trend)}">R${round} ${stocks[symbol].name} ${(pressure??trend)>0?'↑':'↓'}</span>`).join(' · ')}</span></li>`).join('')}</ul></section>`;
 }
 
 function social(){
   const editable=view.phase==='action'&&!view.players[view.own.i].ready;
-  const left=view.own.gauge-actionCost(actions);
+  const left=Math.max(0,view.own.gauge-actionCost(actions));
   const report=view.history.at(-1);
   const posts=report?.round===view.round?report.posts:view.posts;
-  return `<section class="social-section"><div class="section-title"><h2>시장 피드</h2>${view.phase==='action'?`<span class="gauge">남은 영향력 게이지 <b>${left}점</b></span>`:''}</div>
+  return `<section class="social-section"><div class="section-title"><h2>시장 피드</h2>${view.phase==='action'?`<span class="gauge">남은 네티즌력 <b>${left}점</b></span>`:''}</div>
     <div class="social-grid">${posts.map((post,i)=>{
       const info=accounts[post.account];
       const legacyEvent=view.accountEvents?.find(event=>event.account===post.account);
@@ -219,10 +246,10 @@ function social(){
           i>=4?`<small class="forum-topic">${post.symbol===null?'잡담':post.art?.tone==='upbeat'?'후기':'제보'}</small>`:''}
         <h3>${esc(post.voice||post.title)}</h3><p class="post-caption">${esc(post.caption)}</p>
         ${legacyEvent?`<p class="legacy-account-story"><b>${esc(legacyEvent.title)}</b> ${esc(legacyEvent.caption)}</p>`:''}
-        ${reactionSummary(post.reactions)}
-        ${editable?`<div class="gesture-grid" role="group" aria-label="${info.platform} 계정 영향력 배분">${gestures.map((g,j)=>button('gesture',
-          `<span aria-hidden="true">${gestureMarks[g.id]}</span> ${g.label} <b>${signed(g.points)}%p</b>${actions[i][j]?` <small>×${actions[i][j]}</small>`:''}`,
-          `data-i="${i}" data-j="${j}" ${left<Math.abs(g.points)?'disabled':''}`,g.points>0?'support-gesture':'oppose-gesture')).join('')}</div>
+        ${reactionSummary(post.reactions,post.comments?.length)}
+        ${editable?`<div class="gesture-grid" role="group" aria-label="${info.platform} 계정 영향력·신뢰도 배분">${gestures.map((g,j)=>button('gesture',
+          `<span aria-hidden="true">${gestureMarks[g.id]}</span> ${g.label} <b>${g.stat==='trust'?'신뢰도':'영향력'} ${signed(g.points)}%p</b><small>${g.cost}점${actions[i][j]?` · ×${actions[i][j]}`:''}</small>`,
+          `data-i="${i}" data-j="${j}" ${left<g.cost?'disabled':''}`,g.points>0?'support-gesture':'oppose-gesture')).join('')}</div>
           ${actions[i].some(Boolean)?button('clear-gesture','이 계정 배분 취소',`data-i="${i}"`,'quiet'):''}`:''}
         </div>
       </article>`;
@@ -266,37 +293,57 @@ function chartData(){
   const min=Math.max(0,Math.floor((low-padding)/1_000)*1_000);
   const max=Math.ceil((high+padding)/1_000)*1_000;
   const x=i=>points.length===1?50:4+92*i/(points.length-1);
-  const change=Number(((prices.at(-1)/start-1)*100).toFixed(1));
-  return {points,min,max,x,change};
+  const previous=view.history.at(-1)?.before?.[chartStock]??start;
+  const price=view.prices[chartStock];
+  const difference=price-previous;
+  const change=Number((difference/previous*100).toFixed(1));
+  const selected=Math.max(0,chartRound===null?points.length-1:points.findIndex(point=>point.round===chartRound));
+  return {points,min,max,x,change,difference,price,high,low,selected};
 }
 
-function marketChart({points,min,max,x,change}){
+function marketChart({points,min,max,x,change,difference,price,high,low,selected}){
   const label=({round})=>round?`R${round}`:'시작';
   const history=points.map(point=>`${label(point)} ${money(point.price)}원`).join(', ');
   const ticks=Math.min(4,points.length);
   const labels=Array.from({length:ticks},(_,i)=>ticks===1?0:Math.round(i*(points.length-1)/(ticks-1)));
+  const stock=stocks[chartStock];
+  const shares=view.own.shares[chartStock], basis=view.own.basis?.[chartStock];
+  const hasBasis=shares>0&&basis!=null;
+  const profit=hasBasis?Math.round(shares*price-basis):0;
+  const profitRate=hasBasis?Number(((shares*price/basis-1)*100).toFixed(1)):0;
   return `<section class="price-chart" id="stock-chart"><div class="section-title"><h2>주가 차트</h2>
     <label for="chart-stock" class="chart-picker"><span>종목</span><select id="chart-stock">${stocks.map((stock,i)=>
       `<option value="${i}"${i===chartStock?' selected':''}>${stock.name} · ${stock.symbol}</option>`).join('')}</select></label></div>
-    <div class="chart-summary"><b>${money(points.at(-1).price)}원</b>
-      <span class="${color(change)}">${points.length>1?`시작가 대비 ${signed(change)}%`:'시작가'}</span></div>
+    <div class="chart-headline"><span>${stock.name} <small>${stock.symbol}</small></span>
+      <div class="chart-summary"><b class="${color(difference)}">${money(price)}원</b>
+      <span class="${color(difference)}">${points.length>1?`전 라운드 대비 ${difference>0?'+':''}${money(difference)}원 (${signed(change)}%)`:'시작가'}</span></div></div>
     <div class="chart-layout"><div class="chart-price-axis" aria-hidden="true">
       ${[max,(min+max)/2,min].map(price=>`<span>${money(price)}원</span>`).join('')}
-    </div><div class="chart-plot ${color(change)}">
+    </div><div class="chart-plot ${color(difference)}">
       <canvas id="price-plot" width="960" height="320" role="img" aria-label="${stocks[chartStock].name} 주가 · ${history}"></canvas>
       <div class="chart-round-axis" aria-hidden="true">${labels.map(i=>`<span style="left:${x(i)}%">${label(points[i])}</span>`).join('')}</div>
     </div></div>
+    <div class="chart-inspect"><label for="chart-round">라운드 <select id="chart-round">${points.map((point,i)=>
+      `<option value="${point.round}"${i===selected?' selected':''}>${label(point)}</option>`).join('')}</select></label>
+      <output aria-live="polite">${money(points[selected].price)}원</output></div>
+    <dl class="chart-stats">
+      <div><dt>최고가</dt><dd>${money(high)}원</dd></div><div><dt>최저가</dt><dd>${money(low)}원</dd></div>
+      <div><dt>보유</dt><dd>${shares}주</dd></div><div><dt>평균 매입가</dt><dd>${hasBasis?money(Math.round(basis/shares))+'원':shares?'기록 없음':'—'}</dd></div>
+      <div><dt>평가손익</dt><dd class="${color(profit)}">${hasBasis?(profit>0?'+':'')+money(profit)+'원':'—'}</dd></div>
+      <div><dt>수익률</dt><dd class="${color(profit)}">${hasBasis?signed(profitRate)+'%':'—'}</dd></div>
+    </dl>
+    <details class="chart-history"><summary>라운드별 주가 기록</summary><ol>${points.slice().reverse().map(point=>`<li><span>${label(point)}</span><b>${money(point.price)}원</b></li>`).join('')}</ol></details>
   </section>`;
 }
 
-function drawPriceChart({points,min,max,x}){
+function drawPriceChart({points,min,max,x,selected}){
   const canvas=app.querySelector('#price-plot');
   if(!canvas)return;
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   const {width,height}=canvas;
   const y=price=>height*(max-price)/(max-min);
-  const last=points.at(-1);
+  const point=points[selected];
   const line=getComputedStyle(canvas).color;
   ctx.lineWidth=5;
   ctx.strokeStyle=line;
@@ -309,16 +356,25 @@ function drawPriceChart({points,min,max,x}){
     else ctx.lineTo(...position);
   });
   if(points.length>1)ctx.stroke();
+  const focusX=width*x(selected)/100;
+  if(points.length>1){
+    ctx.beginPath();
+    ctx.lineWidth=2;
+    ctx.strokeStyle='#b2c9e3aa';
+    ctx.moveTo(focusX,0);
+    ctx.lineTo(focusX,height);
+    ctx.stroke();
+  }
   ctx.fillStyle=line;
   ctx.beginPath();
-  ctx.arc(width*x(points.length-1)/100,y(last.price),8,0,2*Math.PI);
+  ctx.arc(focusX,y(point.price),8,0,2*Math.PI);
   ctx.fill();
 }
 
 function marketTable(chart){
   const own=view.own, editing=view.phase==='trade'&&!view.players[own.i].ready;
   const previous=view.history.at(-1);
-  return `<section class="market-panel">${marketChart(chart)}<div class="section-title"><h2>${['result','end'].includes(view.phase)?'공개 시세':'종목과 내 주문'}</h2>
+  return `<section class="market-panel">${marketChart(chart)}<div class="section-title"><h2>${['result','tip','end'].includes(view.phase)?'공개 시세':'종목과 내 주문'}</h2>
     <span>${editing?`확정 후 현금 <b>${money(quote().cash)}원</b>`:'내 보유 수량'}</span></div>
     ${editing?`<div class="order-units" role="group" aria-label="한 번에 주문할 수량">
       <span>주문 단위</span>${[1,10].map(n=>button('order-unit',n+'주',`data-i="${n}" aria-pressed="${orderUnit===n}"`)).join('')}
@@ -351,6 +407,7 @@ function results(){
       }).join('')}
     </ol><a href="/stock/">새 게임</a></section>`;
   }
+  if(view.phase==='tip')return `${highlights}<div class="round-control"><span>R${view.round} 종가 공개</span></div>`;
   if(view.phase==='result'){
     return `${highlights}<div class="round-control"><span>R${view.round} 종가 공개</span>${view.host?button('next','다음 라운드','','primary'):'<b>방장이 다음 라운드를 열기를 기다리는 중</b>'}</div>`;
   }
@@ -358,6 +415,28 @@ function results(){
     return `<p class="waiting">제출 완료 · ${view.players.filter(p=>p.ready).length}/${view.players.length}명 준비</p>`;
   }
   return '';
+}
+
+function highlightTip(sentence){
+  const keywords=[...view.owners,...(sentence.match(/\d+(?:~\d+)?%p?(?: 이상| 미만)?/gu)??[])];
+  const pattern=keywords.filter(Boolean).sort((a,b)=>b.length-a.length).map(word=>word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
+  if(!pattern)return esc(sentence);
+  return sentence.split(new RegExp(`(${pattern})`,'gu')).map((part,i)=>i%2?`<strong>${esc(part)}</strong>`:esc(part)).join('');
+}
+
+function tipsPanel(){
+  const reports=view.history.filter(report=>report.tips?.length);
+  const latest=reports.at(-1);
+  const current=latest?.round===view.round&&['tip','end'].includes(view.phase);
+  if(!latest)return '';
+  const items=(report,animate=false)=>`<ol>${report.tips.map((tip,i)=>
+    `<li${animate?` style="--reveal:${i*85}ms"`:''}>${highlightTip(tip)}</li>`).join('')}</ol>`;
+  return `<section class="market-panel tip-panel"${current?' id="anonymous-tips"':''}>
+    ${current?`<div class="tip-header"><span aria-hidden="true">◉</span><div><small>TURN 04</small><h2>익명의 제보</h2><p>발신자 · 확인 불가</p></div></div>
+      ${items(latest,true)}${view.phase==='tip'?`<div class="round-control">${view.host?button('next','다음 라운드 준비','','primary'):'<b>방장이 다음 라운드를 열기를 기다리는 중</b>'}</div>`:''}`:''}
+    ${reports.length>Number(current)?`<details><summary>지난 제보 기록</summary>${reports.slice(0,current?-1:reports.length).reverse()
+      .map(report=>`<div class="tip-archive"><b>R${report.round}</b>${items(report)}</div>`).join('')}</details>`:''}
+  </section>`;
 }
 
 function history(){
@@ -374,7 +453,7 @@ function render(){
   const chart=chartData();
   app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span><a href="#stock-chart">주가 차트 ↓</a></div>
     <div><span>현금 <b>${money(view.own.cash)}원</b></span><span>총 자산 <b>${money(view.own.worth)}원</b></span></div>
-  </div>${results()}${replaySummary(view.history.at(-1)?.round===view.round?view.history.at(-1):null)}${broadcast()}${influenceBrief()}${social()}${watchBoard()}${marketTable(chart)}${history()}${primer()}${status}`;
+  </div>${tipsPanel()}${results()}${replaySummary(view.history.at(-1)?.round===view.round?view.history.at(-1):null)}${broadcast()}${influenceBrief()}${social()}${watchBoard()}${marketTable(chart)}${history()}${primer()}${status}`;
   drawPriceChart(chart);
 }
 
@@ -443,6 +522,9 @@ app.addEventListener('submit',async event=>{
     if(mode==='practice'){
       if(game&&!confirm('저장된 연습 경기를 새 경기로 바꿀까요?'))return;
       phaseKey='';
+      chartRound=null;
+      seenComments.clear();
+      save(commentKey,'[]');
       game=createMarket([name,...Array.from({length:size-1},(_,i)=>'봇 '+(i+1))]);
       playBots(game);updateLocal();
     }else if(mode==='create')enter(await request('/api/market/create',{name,size}));
@@ -451,15 +533,25 @@ app.addEventListener('submit',async event=>{
 });
 
 app.addEventListener('change',event=>{
-  if(event.target.id!=='chart-stock')return;
+  const {id}=event.target;
+  if(!['chart-stock','chart-round'].includes(id))return;
   const selected=Number(event.target.value);
-  if(!stocks[selected])return;
-  chartStock=selected;
+  if(id==='chart-stock'&&stocks[selected])chartStock=selected;
+  if(id==='chart-round')chartRound=selected;
   render();
-  app.querySelector('#chart-stock')?.focus({preventScroll:true});
+  app.querySelector(`#${id}`)?.focus({preventScroll:true});
 });
 
 app.addEventListener('click',async event=>{
+  if(event.target.id==='price-plot'){
+    const box=event.target.getBoundingClientRect();
+    const {points,x}=chartData();
+    const target=(event.clientX-box.left)/box.width*100;
+    const nearest=points.reduce((best,_,i)=>Math.abs(x(i)-target)<Math.abs(x(best)-target)?i:best,0);
+    chartRound=points[nearest].round;
+    render();
+    return;
+  }
   const accountLink=event.target.closest('[data-profile]');
   if(accountLink?.dataset?.profile!==undefined){showProfile(Number(accountLink.dataset.profile));return}
   const button=event.target.closest('button[data-act]');
@@ -480,7 +572,7 @@ app.addEventListener('click',async event=>{
       if(canOrder(i,d))orders[i]+=d;
       render();
     }else if(act==='gesture'){
-      if(actionCost(actions)+Math.abs(gestures[j].points)<=view.own.gauge)actions[i][j]++;
+      if(actionCost(actions)+gestures[j].cost<=view.own.gauge)actions[i][j]++;
       render();
     }else if(act==='clear-gesture'){actions[i].fill(0);render()}
     else if(act==='watch')await submit(act,{symbol:view.players[view.own.i].watch===i?null:i});
@@ -500,6 +592,9 @@ profile?.addEventListener('click',event=>{
   const accountLink=event.target.closest('[data-profile]');
   if(accountLink)showProfile(Number(accountLink.dataset.profile));
 });
+profile?.addEventListener('toggle',event=>{
+  if(event.target.matches('[data-read-post]')&&event.target.open)markComments(event.target);
+},true);
 
 render();
 if(online&&/^[A-F0-9]{12}$/.test(code)&&key){
