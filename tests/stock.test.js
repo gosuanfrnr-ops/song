@@ -406,7 +406,8 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   const handlers={},saved=new Map(),drawn=[];
   const context2d={beginPath(){},moveTo(){},lineTo(x,y){drawn.push([x,y])},stroke(){},arc(){},fill(){}};
   const canvas={width:960,height:320,getContext:()=>context2d};
-  const app={addEventListener(event,handler){handlers[event]=handler},querySelector(selector){return selector==='#price-plot'?canvas:null}};
+  const estimate={}, stage={};
+  const app={addEventListener(event,handler){handlers[event]=handler},querySelector(selector){return ({'#price-plot':canvas,'#order-estimate':estimate,'#order-stage':stage})[selector]??null}};
   const profile={showModal(){this.open=true},addEventListener(event,handler){this[event]=handler}};
   const context=createContext({...market,postReplies,URL,getComputedStyle:()=>({color:'#9ecaff'}),createMarket:names=>createMarket(names,()=>.55),
     location:new URL('https://game.test/stock/?mode=practice'),
@@ -434,13 +435,27 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.doesNotMatch(app.innerHTML,/신뢰도 매수|신뢰도 동결|유료 행동/);
   assert.match(app.innerHTML,/\.\/art\/[a-z]+\.jpg/);
   const click=(act,data)=>handlers.click({target:{closest:selector=>selector==='[data-profile]'?(data?.profile===undefined?null:{dataset:data}):{dataset:{act,...data}}}});
-  await click('order-unit',{i:'10'});
-  assert.match(app.innerHTML,/쿠팡팡 매수 10주/);
-  await click('order',{i:'5',d:'10'});
-  assert.match(app.innerHTML,/<output>\+10<\/output>/);
-  await click('order',{i:'5',d:'-10'});
-  assert.doesNotMatch(app.innerHTML,/<output>\+10<\/output>/);
-  await click('order',{i:'5',d:'10'});
+  const stageOrder=()=>handlers.submit({target:{dataset:{form:'order-entry'}},preventDefault(){}});
+  assert.match(app.innerHTML,/주문 가능 현금/);
+  await click('order-side',{side:'sell'});
+  assert.match(app.innerHTML,/매도할 수 있는 주식이 없습니다/);
+  await click('order-side',{side:'buy'});
+  await click('order-preset',{size:'10'});
+  assert.match(app.innerHTML,/650,000원/);
+  await stageOrder();
+  assert.match(app.innerHTML,/매수 10주/);
+  await click('order-remove',{i:'5'});
+  assert.match(app.innerHTML,/담은 주문이 없습니다/);
+  handlers.input({target:{id:'order-quantity',value:'99999'}});
+  assert.equal(stage.disabled,true);
+  assert.match(estimate.innerHTML,/최대 15주/);
+  await stageOrder();
+  assert.match(app.innerHTML,/담은 주문이 없습니다/);
+  handlers.input({target:{id:'order-quantity',value:'10주'}});
+  assert.equal(stage.disabled,false);
+  assert.match(estimate.innerHTML,/650,000원/);
+  await stageOrder();
+  assert.match(app.innerHTML,/주문 1건 확정/);
   await click('trade');
   assert.match(app.innerHTML,/남은 네티즌력 <b>10점/);
   assert.match(app.innerHTML,/리포스트 <b>영향력 \+3%p<\/b><small>3점/);
@@ -494,4 +509,31 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
     closest:()=>({querySelector:()=>null})}});
   await click(null,{profile:'3'});
   assert.doesNotMatch(profile.innerHTML,/NEW 댓글/);
+
+  runInContext(`game.broadcast={symbol:null,title:'새 영상',media:{name:'도파민 상황판',kind:'recap',format:'실시간 쟁점 정리'}};updateLocal()`,context);
+  assert.match(app.innerHTML,/aria-label="도파민 상황판 진행자" style="--presenter-x:0%;--presenter-y:100%"/);
+  runInContext(`game.broadcast={symbol:0,title:'새 영상',media:{name:'퇴근요정 솔비트',kind:'creator',format:'라이브 Q&A'}};updateLocal()`,context);
+  assert.match(app.innerHTML,/aria-label="퇴근요정 솔비트 진행자" style="--presenter-x:100%;--presenter-y:0%"/);
+
+  handlers.change({target:{id:'order-stock',value:'5'}});
+  await click('order-side',{side:'sell'});
+  assert.match(app.innerHTML,/매도 가능<\/dt><dd>10주/);
+  await click('order-preset',{size:'10'});
+  await stageOrder();
+  assert.match(app.innerHTML,/매도 10주/);
+  await click('order-stock',{i:'0'});
+  await click('order-side',{side:'buy'});
+  const cash=runInContext('view.own.cash',context);
+  const price=runInContext('view.prices[0]',context);
+  const quantity=Math.floor(cash/price)+1;
+  handlers.input({target:{id:'order-quantity',value:String(quantity)}});
+  assert.equal(stage.disabled,false);
+  await stageOrder();
+  await click('order-remove',{i:'5'});
+  assert.match(app.innerHTML,/order-warning">주문에 필요한 잔액이 부족합니다/);
+  assert.match(app.innerHTML,/주문 2건 확정/);
+  await click('trade');
+  const player=JSON.parse(saved.get('signal-market-practice-v1')).players[0];
+  assert.equal(player.shares[5],0);
+  assert.equal(player.shares[0],quantity);
 });

@@ -20,9 +20,11 @@ const signed=n=>(n>0?'+':'')+String(n);
 const color=n=>n>0?'up':n<0?'down':'flat';
 const steps={trade:'거래',action:'행동',result:'시세 공개',tip:'익명의 제보',end:'최종 정산'};
 let game=null, view=null, busy=false, error='', phaseKey='', revision=0, socket=null;
-let orders=emptyOrders(), actions=emptyActions(), orderUnit=1;
+let orders=emptyOrders(), actions=emptyActions();
 let chartStock=0;
 let chartRound=null;
+let orderSide='buy';
+let orderQuantity='1';
 let key=read(keyName(code));
 const commentKey='signal-market-seen:'+(online?`${code}:${key}`:'practice');
 let seenComments=new Set();
@@ -81,18 +83,24 @@ function lobby(){
   </section>`;
 }
 
+const presenterTiles=new Map([
+  ['하루한컷 민결',0],['주방 밖 도셰프',1],['퇴근요정 솔비트',2],
+  ['도파민 상황판',3],['캡처보관소 7번',4],['댓글캐는 밤토끼',5],
+]);
+
 function broadcast(){
-  const {symbol,title,name,kind,format,avatar,cause,caption,trust}=view.broadcast;
+  const {symbol,title,name,kind,format,cause,caption,trust}=view.broadcast;
   const local=symbol===null&&!cause;
   const news=kind==='news';
+  const tile=presenterTiles.get(name)??(kind==='recap'?3:0);
   const label=cause?`계정 특집 · ${influenceTopic(cause.sign)}`:local?'생활 소식':news?'속보':'새 영상';
   return `<section class="market-broadcast media-${kind}" aria-labelledby="media-title">
+    ${news?'':`<div class="media-portrait" role="img" aria-label="${esc(name)} 진행자" style="--presenter-x:${tile%3*50}%;--presenter-y:${Math.floor(tile/3)*100}%"></div>`}
     <div class="broadcast-top"><strong id="media-title">${esc(name)} <i>${news?'LIVE':'▶'}</i></strong>
       <div class="broadcast-metrics"><span class="media-trust">${news?'✓ ':''}신뢰도 <b>${trust}%</b></span>
       ${kind==='creator'?'<div class="crowd" aria-hidden="true"><i>🙌</i><i>🙌</i><i>🙌</i></div>':''}</div>
     </div>
     ${local?`<div class="broadcast-local off-topic-tile" aria-hidden="true" style="--idle-x:${title.includes('고라니')?200/3:100}%;--idle-y:100%"></div>`:''}
-    ${news?'':`<div class="media-avatar" aria-hidden="true">${esc(avatar)}</div>`}
     <div class="broadcast-caption"><div><small>${label}</small><span>${esc(format)} · R${view.round}</span></div>
     <h2>${esc(title)}</h2>${caption?`<p>${esc(caption)}</p>`:''}</div>
   </section>`;
@@ -279,9 +287,84 @@ function quote(nextOrders=orders){
   return tradeQuote(view.own.cash,view.own.shares,view.prices,nextOrders);
 }
 
-function canOrder(i, delta){
-  const next=orders.slice();next[i]+=delta;
-  try{quote(next);return true}catch{return false}
+function canTrade(){
+  return view?.phase==='trade'&&!view.players[view.own.i].ready;
+}
+
+function selectOrderStock(index){
+  chartStock=index;
+  const staged=orders[index];
+  if(staged)orderSide=staged>0?'buy':'sell';
+  orderQuantity=String(Math.abs(staged)||1);
+}
+
+function orderCapacity(){
+  const available=view.own.cash-orders.reduce((sum,quantity,i)=>
+    i===chartStock?sum:sum+quantity*view.prices[i],0);
+  const limit=orderSide==='sell'?view.own.shares[chartStock]:Math.floor(available/view.prices[chartStock]);
+  return {available:Math.max(0,available),limit:Math.max(0,Math.min(10_000,limit))};
+}
+
+function orderPreview(){
+  const quantity=Number(orderQuantity), {limit}=orderCapacity();
+  const amount=quantity*view.prices[chartStock];
+  if(!limit)return {amount,error:orderSide==='sell'?'매도할 수 있는 주식이 없습니다.':'주문 가능 현금이 부족합니다.'};
+  if(!Number.isInteger(quantity)||quantity<1||quantity>limit){
+    return {amount,error:quantity>limit?`최대 ${limit}주까지 주문할 수 있습니다.`:'수량을 입력하세요.'};
+  }
+  const next=orders.slice();
+  next[chartStock]=orderSide==='buy'?quantity:-quantity;
+  try{return {amount,next,cash:quote(next).cash};}
+  catch(e){return {amount,error:e.message};}
+}
+
+function orderEstimate({amount,cash,error}){
+  return `<span>예상 ${orderSide==='buy'?'매수':'매도'} 금액</span><strong>${money(amount)}원</strong>
+    ${error?`<small>${esc(error)}</small>`:`<small>체결 후 현금 ${money(cash)}원</small>`}`;
+}
+
+function tradeDesk(){
+  if(!canTrade())return '';
+  const stock=stocks[chartStock], price=view.prices[chartStock];
+  const {available,limit}=orderCapacity();
+  const preview=orderPreview(), buying=orderSide==='buy';
+  const holdings=view.own.shares[chartStock];
+  const changes=view.history.at(-1)?.changes??[];
+  const queued=orders.flatMap((amount,i)=>amount?[{amount,i}]:[]);
+  return `<section class="market-panel trade-desk" id="trade-desk" aria-labelledby="order-title">
+    <div class="trade-layout"><div class="trade-quotes"><h2>종목 시세</h2>
+    <table class="stock-table"><thead><tr><th scope="col">종목</th><th scope="col">현재가</th><th scope="col">등락</th></tr></thead>
+    <tbody>${stocks.map((item,i)=>`<tr><th scope="row">${button('order-stock',`<b>${item.name}</b><small>${item.symbol}</small>`,
+      `data-i="${i}" aria-pressed="${i===chartStock}"`,'quote-stock')}</th>
+      <td>${money(view.prices[i])}원</td><td class="${color(changes[i])}">${changes[i]===undefined?'기준가':signed(changes[i])+'%'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="order-workspace"><form class="order-ticket ${orderSide}" data-form="order-entry"><header class="ticket-heading"><div><h2 id="order-title">주식 주문</h2>
+      <select id="order-stock" aria-label="주문 종목">${stocks.map((item,i)=>
+        `<option value="${i}"${i===chartStock?' selected':''}>${item.name} · ${item.symbol}</option>`).join('')}</select></div>
+      <div class="ticket-price"><small>현재가</small><strong class="${color(changes[chartStock])}">${money(price)}원</strong></div></header>
+      <div class="order-sides" role="group" aria-label="주문 방향">
+        ${button('order-side','매수',`data-side="buy" aria-pressed="${buying}"`,'buy-side')}
+        ${button('order-side','매도',`data-side="sell" aria-pressed="${!buying}"`,'sell-side')}
+      </div>
+      <dl class="ticket-balances"><div><dt>주문 가능 현금</dt><dd>${money(available)}원</dd></div>
+        <div><dt>보유</dt><dd>${holdings}주</dd></div><div><dt>${buying?'매수':'매도'} 가능</dt><dd>${limit}주</dd></div></dl>
+      <label for="order-quantity">주문 수량</label><div class="order-quantity">
+        ${button('order-step','−','data-d="-1" aria-label="수량 1주 줄이기"')}
+        <input id="order-quantity" type="text" inputmode="numeric" maxlength="5" autocomplete="off" value="${orderQuantity}"><span>주</span>
+        ${button('order-step','+','data-d="1" aria-label="수량 1주 늘리기"')}
+      </div>
+      <div class="quantity-shortcuts" role="group" aria-label="빠른 수량 선택">
+        ${[[1,'1주'],[10,'10주'],[Math.ceil(limit*.25),'25%'],[Math.ceil(limit*.5),'50%'],[limit,'최대']].map(([size,label])=>
+          button('order-preset',label,`data-size="${size}" ${size>0&&size<=limit?'':'disabled'}`)).join('')}
+      </div>
+      <div class="order-estimate" id="order-estimate" aria-live="polite">${orderEstimate(preview)}</div>
+      <button class="order-stage" id="order-stage" type="submit" ${preview.next?'':'disabled'}>${buying?'매수':'매도'} 주문 ${orders[chartStock]?'변경':'담기'}</button>
+    </form>
+    <div class="order-batch"><h3>이번 라운드 주문</h3>
+      ${queued.length?`<ul>${queued.map(({amount,i})=>`<li><b>${stocks[i].name}</b><span class="${amount>0?'up':'down'}">${amount>0?'매수':'매도'} ${Math.abs(amount)}주</span>
+        <span>${money(Math.abs(amount)*view.prices[i])}원</span>${button('order-remove','취소',`data-i="${i}" aria-label="${stocks[i].name} 주문 취소"`)}</li>`).join('')}</ul>`:'<p>담은 주문이 없습니다.</p>'}
+      ${error?`<p class="order-warning">${esc(error)}</p>`:''}<div class="batch-confirm"><span>확정 후 현금 <b>${money(quote().cash)}원</b></span>
+      ${button('trade',queued.length?`주문 ${queued.length}건 확정`:'거래 없이 진행','','primary')}</div>
+    </div></div></div></section>`;
 }
 
 function chartData(){
@@ -372,24 +455,18 @@ function drawPriceChart({points,min,max,x,selected}){
 }
 
 function marketTable(chart){
-  const own=view.own, editing=view.phase==='trade'&&!view.players[own.i].ready;
+  const own=view.own;
   const previous=view.history.at(-1);
-  return `<section class="market-panel">${marketChart(chart)}<div class="section-title"><h2>${['result','tip','end'].includes(view.phase)?'공개 시세':'종목과 내 주문'}</h2>
-    <span>${editing?`확정 후 현금 <b>${money(quote().cash)}원</b>`:'내 보유 수량'}</span></div>
-    ${editing?`<div class="order-units" role="group" aria-label="한 번에 주문할 수량">
-      <span>주문 단위</span>${[1,10].map(n=>button('order-unit',n+'주',`data-i="${n}" aria-pressed="${orderUnit===n}"`)).join('')}
-    </div>`:''}
-    <table class="stock-table"><thead><tr><th scope="col">종목</th><th scope="col">가격 / 등락</th><th scope="col">보유</th>${editing?'<th scope="col">주문</th>':''}</tr></thead>
+  return `<section class="market-panel">${marketChart(chart)}${canTrade()?'':`<div class="section-title"><h2>${['result','tip','end'].includes(view.phase)?'공개 시세':'종목과 내 보유 수량'}</h2>
+    <span>내 보유 수량</span></div>
+    <table class="stock-table"><thead><tr><th scope="col">종목</th><th scope="col">가격 / 등락</th><th scope="col">보유</th></tr></thead>
     <tbody>${stocks.map((stock,i)=>{
       const change=previous?.changes[i];
       return `<tr><th scope="row"><b>${stock.name}</b><small>${stock.symbol} · ${stock.industry}</small></th>
       <td><b>${money(view.prices[i])}원</b><small class="${color(change)}">${change===undefined?'기준가':signed(change)+'%'}</small></td>
       <td>${own.shares[i]}주</td>
-      ${editing?`<td><div class="stepper">${button('order','−',`data-i="${i}" data-d="${-orderUnit}" aria-label="${stock.name} 매도 ${orderUnit}주" ${canOrder(i,-orderUnit)?'':'disabled'}`)}
-        <output>${signed(orders[i])}</output>${button('order','+',`data-i="${i}" data-d="${orderUnit}" aria-label="${stock.name} 매수 ${orderUnit}주" ${canOrder(i,orderUnit)?'':'disabled'}`)}</div></td>`:''}
       </tr>`;
-    }).join('')}</tbody></table>
-    ${editing?`<div class="round-control"><span>+ 매수 · − 매도</span>${button('trade','거래 확정','','primary')}</div>`:''}
+    }).join('')}</tbody></table>`}
   </section>`;
 }
 
@@ -450,18 +527,20 @@ function render(){
   const status='<p id="market-status" role="status" aria-live="polite">'+esc(error)+'</p>';
   if(!view){app.innerHTML=entry()+status;return}
   if(view.phase==='lobby'){app.innerHTML=lobby()+status;return}
+  const quantityFocused=document.activeElement?.id==='order-quantity';
   const chart=chartData();
-  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span><a href="#stock-chart">주가 차트 ↓</a></div>
+  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span>${canTrade()?'<a href="#trade-desk">주문 ↓</a>':''}<a href="#stock-chart">주가 차트 ↓</a></div>
     <div><span>현금 <b>${money(view.own.cash)}원</b></span><span>총 자산 <b>${money(view.own.worth)}원</b></span></div>
-  </div>${tipsPanel()}${results()}${replaySummary(view.history.at(-1)?.round===view.round?view.history.at(-1):null)}${broadcast()}${influenceBrief()}${social()}${watchBoard()}${marketTable(chart)}${history()}${primer()}${status}`;
+  </div>${tipsPanel()}${results()}${replaySummary(view.history.at(-1)?.round===view.round?view.history.at(-1):null)}${broadcast()}${tradeDesk()}${influenceBrief()}${social()}${watchBoard()}${marketTable(chart)}${history()}${primer()}${status}`;
   drawPriceChart(chart);
+  if(quantityFocused)app.querySelector('#order-quantity')?.focus({preventScroll:true});
 }
 
 function useView(next){
   if(online&&next.revision<revision)return;
   revision=next.revision||0;
   const stage=next.round+':'+next.phase;
-  if(stage!==phaseKey){orders=emptyOrders();actions=emptyActions();phaseKey=stage}
+  if(stage!==phaseKey){orders=emptyOrders();actions=emptyActions();orderSide='buy';orderQuantity='1';phaseKey=stage}
   view=next;
   render();
 }
@@ -515,6 +594,17 @@ app.addEventListener('submit',async event=>{
   if(!mode)return;
   event.preventDefault();
   if(busy)return;
+  if(mode==='order-entry'){
+    if(!canTrade())return;
+    const preview=orderPreview();
+    if(!preview.next)return;
+    const focusSubmit=document.activeElement?.id==='order-stage';
+    orders=preview.next;
+    error='';
+    render();
+    if(focusSubmit)app.querySelector('#order-stage')?.focus({preventScroll:true});
+    return;
+  }
   busy=true;error='';
   try{
     const data=new FormData(event.target),name=String(data.get('name')).trim(),size=Number(data.get('size'));
@@ -534,12 +624,24 @@ app.addEventListener('submit',async event=>{
 
 app.addEventListener('change',event=>{
   const {id}=event.target;
-  if(!['chart-stock','chart-round'].includes(id))return;
+  if(!['chart-stock','chart-round','order-stock'].includes(id))return;
   const selected=Number(event.target.value);
-  if(id==='chart-stock'&&stocks[selected])chartStock=selected;
+  if(id!=='chart-round'&&stocks[selected])selectOrderStock(selected);
   if(id==='chart-round')chartRound=selected;
   render();
   app.querySelector(`#${id}`)?.focus({preventScroll:true});
+});
+
+app.addEventListener('input',event=>{
+  const input=event.target;
+  if(input.id!=='order-quantity'||!canTrade())return;
+  orderQuantity=input.value.replace(/[^0-9]/g,'').slice(0,5);
+  if(input.value!==orderQuantity)input.value=orderQuantity;
+  const preview=orderPreview();
+  const estimate=app.querySelector('#order-estimate');
+  const stage=app.querySelector('#order-stage');
+  if(estimate)estimate.innerHTML=orderEstimate(preview);
+  if(stage)stage.disabled=!preview.next;
 });
 
 app.addEventListener('click',async event=>{
@@ -564,12 +666,31 @@ app.addEventListener('click',async event=>{
     }else if(act==='copy'){
       const input=app.querySelector('#market-invite');
       input.select();await navigator.clipboard.writeText(input.value);error='초대 링크를 복사했습니다.';render();
-    }else if(act==='order-unit'){
-      if([1,10].includes(i))orderUnit=i;
+    }else if(act==='order-stock'){
+      if(!canTrade()||!stocks[i])return;
+      selectOrderStock(i);
       render();
-    }else if(act==='order'){
-      const d=Number(button.dataset.d);
-      if(canOrder(i,d))orders[i]+=d;
+      const select=app.querySelector('#order-stock');
+      select?.focus({preventScroll:true});
+      select?.scrollIntoView({block:'nearest'});
+    }else if(act==='order-side'){
+      if(!canTrade()||!['buy','sell'].includes(button.dataset.side))return;
+      orderSide=button.dataset.side;
+      const staged=orders[chartStock];
+      orderQuantity=String((orderSide==='buy'?staged>0:staged<0)?Math.abs(staged):Math.min(orderCapacity().limit,1));
+      render();
+    }else if(act==='order-step'||act==='order-preset'){
+      if(!canTrade())return;
+      const quantity=act==='order-step'?Number(orderQuantity)+Number(button.dataset.d):Number(button.dataset.size);
+      orderQuantity=String(Math.max(0,Math.min(orderCapacity().limit,quantity)));
+      render();
+    }else if(act==='order-remove'){
+      if(!canTrade()||!orders[i])return;
+      const next=orders.slice();
+      next[i]=0;
+      quote(next);
+      orders=next;
+      if(i===chartStock)selectOrderStock(i);
       render();
     }else if(act==='gesture'){
       if(actionCost(actions)+gestures[j].cost<=view.own.gauge)actions[i][j]++;
@@ -581,9 +702,10 @@ app.addEventListener('click',async event=>{
     else await submit(act);
   }catch(e){error=e.message;render()}finally{
     busy=false;
-    if(event.detail===0&&['order','order-unit','gesture'].includes(act)){
-      const selector=act==='order'?`[data-d="${button.dataset.d}"]`:act==='gesture'?`[data-j="${j}"]`:'';
-      app.querySelector(`[data-act="${act}"][data-i="${i}"]${selector}:not(:disabled)`)?.focus({preventScroll:true});
+    if(event.detail===0){
+      const focus={gesture:`[data-i="${i}"][data-j="${j}"]`,'order-side':`[data-side="${button.dataset.side}"]`,
+        'order-step':`[data-d="${button.dataset.d}"]`,'order-preset':`[data-size="${button.dataset.size}"]`}[act];
+      if(focus)app.querySelector(`[data-act="${act}"]${focus}:not(:disabled)`)?.focus({preventScroll:true});
     }
   }
 });
