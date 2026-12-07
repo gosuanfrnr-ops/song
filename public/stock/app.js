@@ -1,7 +1,7 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound, intelSources,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=video-tone';
+} from './engine.js?v=stock-feed-copy';
 import {postReplies} from './replies.js?v=market-turns';
 
 const app=document.querySelector('#market');
@@ -170,6 +170,10 @@ function instaPhoto(post){
 
 function postThumbnail(post){
   const stock=stocks[post.symbol],a=post.account,art=post.art;
+  if(stock&&art?.generic){
+    const sticker=feedSticker(post);
+    return `<span class="social-thumb stock-text-thumb${sticker?' with-sticker':''}"><b>${stock.symbol}</b><small>${stock.name}</small>${sticker}</span>`;
+  }
   if(a===0){
     const portrait=instaPhoto(post);
     if(portrait)return portrait;

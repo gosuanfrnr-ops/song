@@ -180,6 +180,12 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 }
 .social-thumb b { font-size:29px }
 .social-thumb span { font-size:12px; background:#101624b8; border:1px solid #ffffff42; border-radius:4px; padding:3px 5px }
+.stock-text-thumb {
+  position:relative; flex-wrap:wrap; align-content:center; gap:4px 12px;
+  background:linear-gradient(120deg,#1318258c,#131825a8),linear-gradient(120deg,var(--thumb1),var(--thumb2));
+}
+.stock-text-thumb.with-sticker { padding-right:clamp(50px,10vw,78px) }
+.stock-text-thumb small { font-size:12px; color:#f5eef9 }
 .post-photo {
   position:relative; justify-content:flex-start; align-items:start; overflow:hidden; background:var(--thumb1);
 }
@@ -318,6 +324,8 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .profile-entry { display:grid; grid-template-columns:120px minmax(0,1fr); background:var(--profile-strip); border-color:transparent }
 .profile-entry.profile-account-event { grid-template-columns:minmax(0,1fr) }
 .profile-entry .social-thumb { width:100%; min-height:80px; aspect-ratio:1; align-self:start }
+.profile-entry .stock-text-thumb.with-sticker { padding-right:12px; padding-bottom:26px }
+.profile-entry .stock-text-thumb b { font-size:21px }
 .profile-entry .meme-sticker { width:25px; bottom:3px; right:3px; border-width:1px }
 .profile-entry .meme-sticker.cy-sticker { width:38px }
 .profile-entry .influence-tile .community-meme { width:auto }

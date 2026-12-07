@@ -76,13 +76,18 @@ test('cash, removal of trust orders, independent influence and round budgets are
 });
 
 test('platform-specific stories rotate before repeating within a stock and channel',()=>{
-  assert.equal(editorial.flatMap(stock=>Object.values(stock).flat()).length,294);
-  assert.equal(new Set(editorial.flatMap(stock=>Object.values(stock).flat())).size,294);
+  const sns=editorial.flatMap(({news,...social})=>Object.values(social).flat());
+  assert.equal(sns.length,336);
+  assert.equal(new Set(sns.map(({body})=>body)).size,336);
+  assert.equal(new Set(sns.map(({title})=>title)).size,336);
+  assert.ok(sns.every(({title,body,variant})=>title&&body&&(variant===null||[0,1,2].includes(variant))));
+  assert.equal(editorial.flatMap(stock=>stock.news).length,42);
   assert.equal(Object.values(neutralEditorial).flat().length,42);
-  assert.match(editorial[1].insta[0],/공구/);
-  assert.match(editorial[1].blog[0],/8시간/);
-  assert.match(editorial[1].x[0],/장바구니 ㄱ/);
-  assert.match(editorial[1].cy[0],/셀카 폴더/);
+  assert.match(editorial[0].insta[0].title,/그래픽카드/);
+  const {news,...samsung}=editorial[2];
+  const samsungPosts=Object.values(samsung).flat().map(({title,body})=>`${title} ${body}`);
+  assert.equal(samsungPosts.filter(post=>post.includes('세탁기')).length,1);
+  assert.ok(['폴더블','SSD','워치','이어폰','TV','결제앱'].every(word=>samsungPosts.some(post=>post.includes(word))));
   const rng=()=>.08,game=createMarket(['A'],rng);
   const captions=accounts.map(()=>new Set());
   const headlines=new Set();
@@ -458,6 +463,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await handlers.submit({target:{dataset:{form:'practice'},name:'나',size:'4'},preventDefault(){}});
   assert.match(app.innerHTML,/SGJ/);
   const thumbnail=post=>runInContext(`postThumbnail(${JSON.stringify({account:0,...post})})`,context);
+  assert.match(thumbnail({symbol:0,art:{tone:'upbeat',generic:true}}),/stock-text-thumb.*NDV/);
   assert.match(thumbnail({symbol:0,art:{tone:'upbeat',variant:0}}),/art\/ndv\.jpg/);
   assert.match(thumbnail({symbol:0,art:{tone:'upbeat',variant:1}}),/insta-reviews\.jpg.*--insta-x:0%;--insta-y:0%/);
   assert.match(thumbnail({symbol:0}),/insta-reviews\.jpg/);

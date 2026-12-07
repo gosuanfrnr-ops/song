@@ -1,4 +1,4 @@
-import {editorial,neutralEditorial} from './editorial.js?v=community-mood';
+import {editorial,neutralEditorial} from './editorial.js?v=stock-feed-copy';
 import {createBroadcast,publicBroadcast} from './market-media.js?v=video-tone';
 import {createIntel,intelLimit,intelSources} from './market-tips.js?v=intel-choice';
 export {intelSources} from './market-tips.js?v=intel-choice';
@@ -113,37 +113,14 @@ const accountStories=[
   ],
 ];
 const storyWeights=[7,12,15,8,13,16];
-const voices = [
-  {
-    good:['요즘 이것만 씀 📸','장바구니에서 꺼내 봄','친구한테 바로 링크 보냄'],
-    bad:['이거 산 분들 잠깐 모여 봐요 😬','언박싱 사고 났어요','추천했던 사람 일단 사과할게요'],
-    idle:['소소한 하루 저장','오늘 사진 한 장','별일 없는 날'],
-  },
-  {
-    good:['따봉이의 실사용 메모','이웃 공개 사용기','사진과 같이 정리한 후기'],
-    bad:['[내돈내산] 오늘 울면서 정리한 글','따봉이도 이 건은 일단 보류','이웃님들, 체크리스트 갱신합니다'],
-    idle:['이웃 공개 일상','산책 기록','가벼운 오늘 메모'],
-  },
-  {
-    good:['헉 이거 찐임','인증 가져옴','이 얘기 타래 여는 중 🧵'],
-    bad:['야 이거 누가 설명 좀','방금 봄. 나만 얼음 됨?','아니 이 타이밍에 이게 뜬다고?'],
-    idle:['아 심심하다','오늘의 뻘글','타래 아님 그냥 얘기'],
-  },
-  {
-    good:['오늘의 기분 ˚설렘˚','☆ 주주일기 드디어 반짝임 ☆','내 미니미 오늘도 웃는다 ^_^','오나전 감동… 스크랩은 일촌 공개'],
-    bad:['오늘의 기분 ˚눈물˚','방명록에 위로 좀 남겨주세여','내 포트폴리오는 지금 비 오는 중 ☂','나는 ㄱr끔 장바구니를 비운ㄷr…'],
-    idle:['˚ 오늘도 미니홈피 ˚','할 일 없ㄷr…','방명록 열어둠','BGM 끄지 마셈. 내 기분이니까'],
-  },
-  {
-    good:['덬들 이거 후기 봤어?','최애 굿즈 언박싱하면서 후기 남김','같이 볼 덬 모여봐 ♡'],
-    bad:['팝업 다녀온 덬들 나만 당황함?','본방 끝나고 후기 쓰는데 아직도 좀 어이없음','덬들아 원문 보고 얘기하자'],
-    idle:['최애가 오늘도 내 통장을 이겼다','스포 없이 한줄 감상만 나눌 덬','랜덤 캔뱃지 차애만 세 개 나옴 ㅠ'],
-  },
-  {
-    good:['실물 인증 박고 간다','구라 같지? 영수증 깠다 ㅋㅋ','이건 인정. 깔 거 찾다가 그냥 씀','개추 박았다. 실사용짤 더 가져와라'],
-    bad:['야 이딴 걸 돈 받고 팖?','짤 봐라 ㅋㅋ 돈 내고 베타테스트 함','왕복 배송비 보고 개빡침','또 홍보글이면 개추 취소하고 간다'],
-    idle:['갤 왜 망했냐 니들 다 어디 감','씹뻘글임 반박 안 받음','유동아 짤 저장했으면 개추 좀','새벽갤 라면 물 올렸는데 스프 없음 ㅅㅂ'],
-  },
+const snsStoryWeights=[7,12,15,11,8,13,16,12];
+const idleTitles = [
+  ['소소한 하루 저장','오늘 사진 한 장','별일 없는 날'],
+  ['이웃 공개 일상','산책 기록','가벼운 오늘 메모'],
+  ['아 심심하다','오늘의 뻘글','타래 아님 그냥 얘기'],
+  ['˚ 오늘도 미니홈피 ˚','할 일 없ㄷr…','방명록 열어둠','BGM 끄지 마셈. 내 기분이니까'],
+  ['최애가 오늘도 내 통장을 이겼다','스포 없이 한줄 감상만 나눌 덬','랜덤 캔뱃지 차애만 세 개 나옴 ㅠ'],
+  ['갤 왜 망했냐 니들 다 어디 감','씹뻘글임 반박 안 받음','유동아 짤 저장했으면 개추 좀','새벽갤 라면 물 올렸는데 스프 없음 ㅅㅂ'],
 ];
 
 export const emptyOrders = () => stocks.map(() => 0);
@@ -157,10 +134,12 @@ export function changeTrust(value, delta) {
 
 function story(game,symbol,channel,direction,rng){
   const neutral=direction===0;
+  const sns=!neutral&&channel!=='news';
   const list=neutral?neutralEditorial[channel]:editorial[symbol][channel];
   const seen=game.seenStories??={};
-  const key=channel+':'+(neutral?'idle':symbol);
-  const eligible=list.map((_,i)=>i).filter(i=>neutral||(direction>0?i<3:i>=3));
+  const key=channel+':'+(neutral?'idle':sns?`copy:${symbol}`:symbol);
+  const middle=list.length/2;
+  const eligible=list.map((_,i)=>i).filter(i=>neutral||(direction>0?i<middle:i>=middle));
   let previous=seen[key]||[];
   let available=eligible.filter(i=>!previous.includes(i));
   if(!available.length){
@@ -169,7 +148,12 @@ function story(game,symbol,channel,direction,rng){
   }
   const index=pick(available,rng);
   seen[key]=[...previous,index];
-  return {symbol:neutral?null:symbol,body:list[index],direction,impact:neutral?0:storyWeights[index],index};
+  const selected=list[index];
+  const weights=sns?snsStoryWeights:storyWeights;
+  return {
+    symbol:neutral?null:symbol,body:sns?selected.body:selected,title:sns?selected.title:undefined,
+    variant:sns?selected.variant:index%3,direction,impact:neutral?0:weights[index],index,
+  };
 }
 
 function shuffled(items,rng){
@@ -227,14 +211,13 @@ function startRound(game, rng) {
     if(crackPosts[i])return crackPosts[i];
     const mood=directions[i+1];
     if(Math.abs(mood)===2)return drawAccountPost(game,i,Math.sign(mood),rng);
-    const {symbol,body,direction,impact,index}=story(game,symbols[i+1],channels[i],mood,rng);
-    const voice = voices[i];
-    const heading=i===0&&symbol===0&&index===0?'오늘 데일리룩에 그래픽카드 💅':
-      pick(direction===0?voice.idle:direction>0?voice.good:voice.bad,rng);
+    const {symbol,body,title:headline,variant,direction,impact,index}=story(game,symbols[i+1],channels[i],mood,rng);
+    const heading=headline??pick(idleTitles[i],rng);
     const edition=game.accountEditions[i];
     const title=edition?heading.replace(/[♡☆💗]/gu,'').trim():heading;
-    return {symbol,title,account:i,artVariant:index%3,voice:title,direction,impact,
-      caption:updatedCaption(i,(body+' '+(edition?'':owners[i].signature)).trim(),edition)};
+    const signature=direction===0&&!edition?owners[i].signature:'';
+    return {symbol,title,account:i,artVariant:variant??index%3,genericArt:variant===null,voice:title,direction,impact,
+      caption:updatedCaption(i,`${body} ${signature}`.trim(),edition)};
   });
   game.players.forEach(player => {
     player.gauge=influencePerRound;
@@ -320,11 +303,12 @@ export function marketReaction(influence, strength, rng=Math.random){
   return reactionWeights.reduce((sum,weight)=>sum+(rng()*100<influence?strength*weight:0),0);
 }
 
-const openPost=({symbol,title,account,voice,caption,direction,artVariant,accountTrend,meme,comments})=>({
+const openPost=({symbol,title,account,voice,caption,direction,artVariant,genericArt,accountTrend,meme,comments})=>({
   symbol,title,account,voice,caption,
   ...(comments?.length?{comments:clone(comments)}:{}),
   ...(accountTrend?{accountTrend}:{}),
   ...(Number.isInteger(artVariant)?{art:{tone:direction===0?'idle':direction>0?'upbeat':'downbeat',variant:artVariant,
+    ...(genericArt?{generic:true}:{}),
     ...(Number.isInteger(meme)?{meme}:{}),
   }}:{}),
 });
