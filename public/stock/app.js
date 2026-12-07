@@ -133,8 +133,45 @@ function feedSticker(post){
   return '';
 }
 
+const instaReviewPhotos=[
+  [null,0,null,null,1,null],
+  [2,null,null,null,3,null],
+  [4,null,null,5,null,null],
+  [6,6,null,null,7,null],
+  [8,9,null,8,null,null],
+  [10,null,null,11,null,null],
+  [12,12,null,null,13,13],
+];
+
+function instaPhoto(post){
+  const {art,symbol,accountTrend}=post;
+  const stock=stocks[symbol];
+  let sheet, tile, label;
+  if(accountTrend){
+    if(art?.meme===7||art?.meme===8){sheet='community-memes';tile=art.meme;}
+    else if(accountTrend<0&&/보정|영상 순서/.test(post.caption||'')){sheet='insta-reviews';tile=1;}
+    else{sheet='insta-everyday';tile=accountTrend<0?8:art?.variant===0?7:6;}
+  }else if(!stock){
+    sheet='insta-everyday';
+    tile=/사과|정리할게|업로드를 쉬/.test(post.caption||'')?8:/운동|오운완|헬스/.test(post.caption||'')?5:6;
+    label='잡담';
+  }else{
+    let photo=art?instaReviewPhotos[symbol][art.variant+(art.tone==='downbeat'?3:0)]:instaReviewPhotos[symbol].find(index=>index!==null);
+    if(photo==null&&art)return '';
+    photo??=6;
+    sheet=photo<9?'insta-reviews':'insta-everyday';
+    tile=photo%9;
+    label=stock.symbol;
+  }
+  return `<span class="social-thumb insta-photo" aria-hidden="true" style="--insta-art:url('./${sheet}.jpg');--insta-x:${tile%3*50}%;--insta-y:${Math.floor(tile/3)*50}%">${label?`<span>${label}</span>`:''}</span>`;
+}
+
 function postThumbnail(post){
   const stock=stocks[post.symbol],a=post.account,art=post.art;
+  if(a===0){
+    const portrait=instaPhoto(post);
+    if(portrait)return portrait;
+  }
   if(post.accountTrend){
     return `<span class="social-thumb influence-tile" aria-hidden="true">${feedSticker(post)}</span>`;
   }

@@ -418,6 +418,15 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   assert.match(app.innerHTML,/봇전 연습/);
   await handlers.submit({target:{dataset:{form:'practice'},name:'나',size:'4'},preventDefault(){}});
   assert.match(app.innerHTML,/SGJ/);
+  const thumbnail=post=>runInContext(`postThumbnail(${JSON.stringify({account:0,...post})})`,context);
+  assert.match(thumbnail({symbol:0,art:{tone:'upbeat',variant:0}}),/art\/ndv\.jpg/);
+  assert.match(thumbnail({symbol:0,art:{tone:'upbeat',variant:1}}),/insta-reviews\.jpg.*--insta-x:0%;--insta-y:0%/);
+  assert.match(thumbnail({symbol:0}),/insta-reviews\.jpg/);
+  assert.match(thumbnail({symbol:1,art:{tone:'downbeat',variant:1}}),/insta-reviews\.jpg.*--insta-x:0%;--insta-y:50%/);
+  assert.match(thumbnail({symbol:null,caption:'오운완. 운동 끝!'}),/insta-everyday\.jpg.*--insta-x:100%;--insta-y:50%/);
+  assert.match(thumbnail({symbol:null,accountTrend:-1,caption:'보정 영상 순서 정정'}),/insta-reviews\.jpg.*--insta-x:50%;--insta-y:0%/);
+  assert.match(thumbnail({symbol:null,accountTrend:-1,caption:'배송이 늦어져서 사과해요.'}),/insta-everyday\.jpg.*--insta-x:100%;--insta-y:100%/);
+  assert.match(thumbnail({symbol:null,accountTrend:1,art:{tone:'idle',variant:1,meme:8}}),/community-memes\.jpg.*--insta-x:100%;--insta-y:100%/);
   const sections=['class="market-broadcast','class="social-section"','id="trade-desk"','id="stock-chart"'];
   const positions=sections.map(section=>app.innerHTML.indexOf(section));
   assert.ok(positions.every((position,i)=>position>=0&&(i===0||position>positions[i-1])));

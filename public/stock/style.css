@@ -188,6 +188,10 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   background:var(--post-art) var(--art-x) var(--art-y)/600% 400% no-repeat;
 }
 .post-photo > span { position:relative }
+.insta-photo { position:relative; align-items:start; overflow:hidden; background:#3b283e }
+.insta-photo::before { content:''; position:absolute; inset:50% 0 auto; aspect-ratio:1; transform:translateY(-49%);
+  background:var(--insta-art) var(--insta-x) var(--insta-y)/300% 300% no-repeat }
+.insta-photo > span { position:relative }
 .forum-photo::before { background-size:600% 200% }
 .off-topic-tile { position:relative; overflow:hidden; justify-content:flex-start; align-items:start; background:#344055 }
 .off-topic-tile::before {
@@ -397,6 +401,7 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   main { padding:10px }
   .entry-modes a { padding:12px }
   .social-thumb { aspect-ratio:2.4 / 1 }
+  .social-card .insta-photo { aspect-ratio:1.65 }
   .stock-table { font-size:13px }
   .stock-table th,.stock-table td { padding-right:2px; padding-left:2px }
   .stock-table small { font-size:10px }
