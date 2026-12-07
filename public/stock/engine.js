@@ -1,7 +1,7 @@
 import {editorial,neutralEditorial} from './editorial.js?v=community-mood';
-import {createBroadcast,publicBroadcast,credibility} from './market-media.js?v=feed-order';
-import {createTips} from './market-tips.js?v=market-turns';
-import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=market-turns';
+import {createBroadcast,publicBroadcast} from './market-media.js?v=personal-tips';
+import {createTips} from './market-tips.js?v=personal-tips';
+import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=personal-tips';
 
 export const stocks = [
   {symbol:'NDV', name:'엔디비움', industry:'AI 반도체', price:140_000},
@@ -203,7 +203,7 @@ function drawAccountPost(game,account,accountTrend,rng){
   const selected=pick(stories.filter(([weight,title])=>Math.sign(weight)===accountTrend&&title!==lastTitle),rng);
   const [weight,title,caption,meme]=selected;
   const magnitude=Math.min(20,Math.abs(weight)+Math.floor(rng()*7)-3);
-  return {account,title,voice:title,caption,symbol:null,direction:0,impact:0,roll:0,artVariant:stories.indexOf(selected)%3,
+  return {account,title,voice:title,caption,symbol:null,direction:0,impact:0,artVariant:stories.indexOf(selected)%3,
     accountTrend,accountDelta:accountTrend*magnitude,meme};
 }
 
@@ -232,7 +232,7 @@ function startRound(game, rng) {
       pick(direction===0?voice.idle:direction>0?voice.good:voice.bad,rng);
     const edition=game.accountEditions[i];
     const title=edition?heading.replace(/[♡☆💗]/gu,'').trim():heading;
-    return {symbol,title,account:i,roll:rng(),artVariant:index%3,voice:title,direction,impact,
+    return {symbol,title,account:i,artVariant:index%3,voice:title,direction,impact,
       caption:updatedCaption(i,(body+' '+(edition?'':owners[i].signature)).trim(),edition)};
   });
   game.players.forEach(player => {
@@ -305,12 +305,7 @@ export function tradeQuote(cash, shares, prices, orders) {
   return {cash:nextCash,shares:nextShares};
 }
 
-export function postMove(trust, direction, impact, roll) {
-  const {reversal,quiet,weight}=credibility(trust);
-  if(roll<reversal)return -direction*impact*(1.15+(35-trust)/40);
-  if(roll>quiet)return 0;
-  return direction*impact*weight;
-}
+const snsPriceScale=.50;
 
 const reactionWeights=[.40,.47,.54,.61,.68,.75];
 export function marketReaction(influence, strength, rng=Math.random){
@@ -428,7 +423,7 @@ function settle(game, rng) {
     if(verified.symbol!==null)moves[verified.symbol]+=newsMove;
   }
   for(const post of game.posts){
-    const strength=postMove(game.trusts[post.account],post.direction,post.impact,post.roll);
+    const strength=post.direction*post.impact*snsPriceScale;
     const temporary=overlay?.account===post.account?overlay.delta:0;
     const effective=game.influences[post.account]+temporary;
     const move=marketReaction(bounded(effective,0,100),strength,rng);
@@ -457,7 +452,7 @@ function settle(game, rng) {
   game.history.push({round:game.round,before:[...before],prices:[...game.prices],changes,
     posts:game.posts.map(post=>({...openPost(post),marketSignal:post.marketSignal,reactions:reactions[post.account]})),
     ...(accountEvents?.length?{accountEvents}:{}),replays,
-    ...createTips(game.trusts,game.history,settings.owners.map(({handle})=>handle),rng),
+    ...createTips(game.trusts,game.history,settings.owners.map(({handle})=>handle),rng,game.players.length),
     ...(snapshotRounds.includes(game.round)?{influenceSnapshot:{sgj:game.outletInfluences[0],cyc:game.outletInfluences[1],social:[...game.influences]}}:{}),
   });
   game.phase=game.round===(game.total??totalRounds)?'end':'tip';
@@ -515,8 +510,9 @@ export function marketView(game,index){
   const settings=marketSettings(game);
   const removed=new Set(game.history.flatMap(report=>(report.posts??[]).filter(post=>post.deleted)
     .map(post=>`${report.round}:${post.account}`)));
-  const history=game.history.map(({influenceSnapshot,trustSnapshot,tipKeys,posts,replays,...record})=>({
+  const history=game.history.map(({influenceSnapshot,trustSnapshot,tipKeys,tipPackets,tips,posts,replays,...record})=>({
     ...clone(record),
+    ...(tipPackets?.[index]?.tips||tips?{tips:clone(tipPackets?.[index]?.tips??tips)}:{}),
     ...(posts?{posts:posts.map(({marketSignal,...post})=>clone(post))}:{}),
     ...(replays?{replays:replays.flatMap(replay=>{
       const surviving=replay.posts.filter(post=>!removed.has(`${post.round}:${replay.account}`));

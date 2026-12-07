@@ -15,6 +15,22 @@ const settle=(game,actions=emptyActions())=>{
   action(game,'influence',{actions});
 };
 
+test('SNS bearish posts have identical price effects at zero and full trust when influence is the same',()=>{
+  const game=createMarket(['Test'],steady);
+  muted(game);
+  game.posts[0]={account:0,symbol:0,direction:-1,impact:10};
+  const play=(trust,influence)=>{
+    const copy=structuredClone(game);
+    copy.trusts[0]=trust;
+    copy.influences[0]=influence;
+    settle(copy);
+    return copy.history[0].changes[0];
+  };
+  assert.equal(play(0,75),play(100,75));
+  assert.ok(play(0,75)<0);
+  assert.equal(play(0,20),0);
+});
+
 test('permanent influence cracks are queued once, reset next round, and redact old posts without repricing',()=>{
   const game=createMarket(['Test'],steady);
   game.round=4;
@@ -136,28 +152,27 @@ test('replay uses the original signal and comments only on real contributors tha
   assert.equal(inactive.comments,undefined);
 });
 
-test('anonymous tips are drawn from post-action trust, avoid two clues on one account and handle ties',()=>{
+test('private tip packets use the same post-action trust with equal structure and distinct claims',()=>{
   const game=createMarket(['Test'],steady);
   const names=game.owners.map(owner=>owner.handle);
   const values=[18,18,39,51,71,85], previous=[22,18,29,65,80,73];
   const previousRecord={trustSnapshot:previous};
-  const first=createTips(values,[],names,steady);
-  const next=createTips(values,[previousRecord,first],names,steady);
-  assert.equal(first.tips.length,3);
-  assert.equal(next.tips.length,3);
-  assert.ok(first.tips.every(tip=>!tip.includes('지난 정산')));
+  const first=createTips(values,[],names,steady,10);
+  const next=createTips(values,[previousRecord,first],names,steady,10);
+  assert.ok(first.tipPackets.every(({tips})=>tips.length===3&&!tips.some(tip=>tip.includes('지난 정산'))));
+  assert.equal(new Set(next.tipPackets.map(({keys})=>keys.slice().sort().join('|'))).size,10);
   const matches=new Map(tipCandidates(values,first.trustSnapshot,names).map(item=>[item.text,item]));
-  const seen=new Set();
-  for(const tip of next.tips){
-    const item=matches.get(tip);
-    assert.ok(item);
-    assert.ok(!item.ids.some(id=>seen.has(id)));
-    item.ids.forEach(id=>seen.add(id));
-    assert.doesNotMatch(tip,/정확히/);
+  for(const {tips} of next.tipPackets){
+    const items=tips.map(tip=>matches.get(tip));
+    assert.ok(items.every(Boolean));
+    assert.equal(items[0].family,'range');
+    assert.deepEqual(items.map(item=>item.ids.length),[1,2,1]);
+    assert.equal(new Set(items.flatMap(item=>item.ids)).size,4);
+    assert.ok(tips.every(tip=>!tip.includes('정확히')));
   }
-  const ties=createTips(accounts.map(()=>0),[],names,steady);
-  assert.equal(ties.tips.length,3);
-  assert.ok(ties.tips.every(tip=>/차이|범위/.test(tip)));
+  const ties=createTips(accounts.map(()=>0),[],names,steady,10);
+  assert.equal(new Set(ties.tipPackets.map(({keys})=>keys.slice().sort().join('|'))).size,10);
+  assert.ok(ties.tipPackets.every(({tips})=>tips.length===3&&tips.every(tip=>/차이|범위/.test(tip))));
 
   muted(game);
   const actions=emptyActions(); actions[0][3]=1; actions[1][6]=1;
@@ -166,7 +181,8 @@ test('anonymous tips are drawn from post-action trust, avoid two clues on one ac
   assert.equal(game.history[0].trustSnapshot[0],before[0]+3);
   assert.equal(game.history[0].trustSnapshot[1],before[1]-2);
   assert.equal(marketView(game,0).history[0].trustSnapshot,undefined);
-  assert.deepEqual(marketView(game,0).history[0].tips,marketView(game,0).history[0].tips);
+  assert.equal(marketView(game,0).history[0].tipPackets,undefined);
+  assert.deepEqual(marketView(game,0).history[0].tips,game.history[0].tipPackets[0].tips);
 });
 
 test('average cost uses additions and proportional remaining cost after sales',()=>{

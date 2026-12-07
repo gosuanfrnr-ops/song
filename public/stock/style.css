@@ -246,15 +246,36 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .replay-summary button { min-height:34px; text-align:left; padding:3px 7px }
 .replay-summary li > span { color:var(--muted) }
 .new-badge { display:inline-block; padding:1px 4px; border-radius:4px; font-size:10px; color:#1c242b; background:#ffcf83 }
-.tip-panel { border-color:#56857e; background:#142529 }
-.tip-header { display:flex; gap:12px; align-items:center; margin-bottom:10px }
-.tip-header > span { font-size:27px; color:var(--cyan); border-radius:50%; background:#0b191c; padding:1px 9px }
+.tip-panel { width:min(100%,390px); margin:18px auto; scroll-margin-top:12px }
+.tip-device { position:relative; padding:8px; border:1px solid #687a8d; border-radius:30px;
+  background:#080d16; box-shadow:0 12px 28px #03070a80,inset 0 0 0 2px #2a3747 }
+.tip-device::before { content:''; position:absolute; z-index:1; top:16px; left:50%; width:40px; height:9px;
+  transform:translateX(-50%); border-radius:8px; background:#080d16 }
+.tip-screen { overflow:hidden; padding:7px 12px 14px; border-radius:22px; background:linear-gradient(#18293a,#101c2a) }
+.tip-status { display:flex; justify-content:space-between; gap:16px; padding:2px 1px 8px; margin-bottom:9px;
+  border-bottom:1px solid #3d5267; font-size:11px; color:#c6d6e8; font-variant-numeric:tabular-nums }
+.tip-thread { display:grid; gap:8px }
+.tip-header { display:flex; gap:8px; align-items:center }
+.tip-header > span { flex:none; font-size:21px; color:#9ee9e8; border-radius:50%; background:#293e54; padding:2px 8px }
 .tip-header h2,.tip-header p { margin:0 }
-.tip-header p { color:var(--muted); font-size:12px }
-.tip-panel ol { display:grid; gap:6px; margin:4px 0 10px; padding-inline-start:32px }
-.tip-panel li { padding:7px 9px; border-left:2px solid #578379; background:#1d3438; border-radius:4px; animation:tip-reveal .22s ease-out both; animation-delay:var(--reveal,0ms) }
-.tip-panel li strong { color:#9bf5da }
+.tip-header h2 { font-size:17px }
+.tip-header p { color:var(--muted); font-size:11px; overflow-wrap:anywhere }
+.tip-messages { display:grid; gap:8px; list-style:none; margin:0 0 8px; padding:0 }
+.tip-messages li { padding:8px 10px; background:#273f53; border-radius:4px 12px 12px 12px;
+  color:#eaf3fb; font-size:13px; overflow-wrap:anywhere; animation:tip-reveal .22s ease-out both;
+  animation-delay:var(--reveal,0ms) }
+.tip-messages li strong { color:#a7f6e6 }
+.tip-next { display:flex; justify-content:flex-end; padding-top:4px; font-size:12px }
+.tip-screen details { margin-top:8px; color:var(--muted); font-size:12px }
 .tip-archive { padding:5px 0; margin-top:4px }
+@media(min-width:760px) {
+  .tip-panel { width:min(100%,690px) }
+  .tip-device { padding:14px; border-radius:24px }
+  .tip-device::before { top:6px; width:5px; height:5px; background:#425c78 }
+  .tip-screen { padding:10px 16px 14px; border-radius:13px }
+  .tip-thread { grid-template-columns:140px minmax(0,1fr); gap:12px; align-items:start }
+  .tip-header { flex-direction:column; align-items:flex-start; height:100%; padding:5px 12px 0 0; border-right:1px solid #3d5267 }
+}
 @keyframes tip-reveal { from { opacity:.4; transform:translateY(4px) } to { opacity:1; transform:translateY(0) } }
 .social-body .legacy-account-story { border-left:2px solid currentColor; padding-left:5px }
 .social-body .profile-reactions { margin:5px 0 8px; opacity:.85 }

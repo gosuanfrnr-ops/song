@@ -1,7 +1,7 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=feed-order';
+} from './engine.js?v=personal-tips';
 import {postReplies} from './replies.js?v=market-turns';
 
 const app=document.querySelector('#market');
@@ -43,7 +43,8 @@ function primer(){
   return `<div class="rule-note"><details><summary>게임 규칙</summary>
     <p>미디어를 보고 매수·매도를 확정한 뒤, 행동 턴에 SNS 계정의 영향력과 신뢰도를 조절하세요. 종가가 확정되면 익명의 제보가 공개됩니다.</p>
     <p>SGJ와 CYC의 기본 영향력은 각각 15~50%입니다. 언론과 유튜버의 신뢰도는 100%입니다. 계정 특수 보도는 그 라운드의 영향력에만 반영됩니다.</p>
-    <p>일반 SNS의 영향력과 신뢰도는 합계 50%로 시작합니다. 신뢰도가 낮으면 게시물 효과가 약해지거나 뒤집힐 수 있습니다. 기본 영향력이 100%를 넘거나 0% 아래로 내려가면 다음 라운드에 계정 활동이 바뀝니다.</p>
+    <p>일반 SNS의 영향력과 신뢰도는 합계 50%로 시작합니다. 종목 글에 시장이 반응할 확률은 유효 영향력이 정하고, 신뢰도는 미디어의 계정 보도와 제보에 쓰입니다. 차트는 라운드 정산이 끝나면 갱신됩니다.</p>
+    <p>기본 영향력이 100%를 넘거나 0% 아래로 내려가면 다음 라운드에 계정 활동이 바뀝니다.</p>
     <p>SNS 피드는 종목 소식 75%, 잡담 5%, 영향력+와 영향력- 각각 10% 비율로 섞입니다. SGJ는 종목 뉴스나 생활 뉴스를 방송합니다.</p>
     <p>영향력이 바뀌면 과거 종목 글 최대 3개의 효과가 달라집니다. 영향력이 오르면 원래의 호재나 악재가 세지고, 내리면 약해집니다. 오래된 글의 영향은 작고 삭제된 글은 제외됩니다.</p>
     <p>라운드마다 네티즌력 ${influencePerRound}점을 받습니다. 남은 점수는 라운드가 끝나면 소멸합니다. 참가자들이 같은 능력치에 같은 방향으로 행동하면 최대 3%p가 보태집니다.</p>
@@ -544,14 +545,15 @@ function tipsPanel(){
   const latest=reports.at(-1);
   const current=latest?.round===view.round&&['tip','end'].includes(view.phase);
   if(!latest)return '';
-  const items=(report,animate=false)=>`<ol>${report.tips.map((tip,i)=>
+  const items=(report,animate=false)=>`<ol class="tip-messages">${report.tips.map((tip,i)=>
     `<li${animate?` style="--reveal:${i*85}ms"`:''}>${highlightTip(tip)}</li>`).join('')}</ol>`;
-  return `<section class="market-panel tip-panel"${current?' id="anonymous-tips"':''}>
-    ${current?`<div class="tip-header"><span aria-hidden="true">◉</span><div><small>TURN 04</small><h2>익명의 제보</h2><p>발신자 · 확인 불가</p></div></div>
-      ${items(latest,true)}${view.phase==='tip'?`<div class="round-control">${view.host?button('next','다음 라운드 준비','','primary'):'<b>방장이 다음 라운드를 열기를 기다리는 중</b>'}</div>`:''}`:''}
+  return `<section class="tip-panel" aria-label="개인 제보함"${current?' id="anonymous-tips"':''}><div class="tip-device">
+    <div class="tip-screen"><div class="tip-status"><span>${current?`라운드 ${latest.round} / ${view.total}`:'제보함'}</span><span>비공개</span></div>
+    ${current?`<div class="tip-thread"><header class="tip-header"><span aria-hidden="true">◉</span><div><h2>익명의 제보</h2><p>보낸 사람 · 확인 불가</p><p>받는 사람 · ${esc(view.players[view.own.i].name)}</p></div></header>
+      ${items(latest,true)}</div>${view.phase==='tip'?`<div class="tip-next">${view.host?button('next','다음 라운드 준비','','primary'):'<b>방장이 다음 라운드를 열기를 기다리는 중</b>'}</div>`:''}`:''}
     ${reports.length>Number(current)?`<details><summary>지난 제보 기록</summary>${reports.slice(0,current?-1:reports.length).reverse()
       .map(report=>`<div class="tip-archive"><b>R${report.round}</b>${items(report)}</div>`).join('')}</details>`:''}
-  </section>`;
+  </div></div></section>`;
 }
 
 function history(){

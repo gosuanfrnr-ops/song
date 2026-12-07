@@ -51,23 +51,38 @@ export function tipCandidates(values,previous,names){
   return candidates;
 }
 
-export function createTips(values,history,names,rng){
-  const recent=history.slice(-tipSettings.repeatWindow);
-  const used=new Set(recent.flatMap(report=>report.tipKeys??[]));
-  const candidates=tipCandidates(values,history.at(-1)?.trustSnapshot,names)
-    .map(candidate=>({...candidate,tie:rng()}));
-  const selected=[], families=new Set(), covered=new Set();
-  while(selected.length<tipSettings.count){
-    const slotsAfter=tipSettings.count-selected.length-1;
-    const maxNames=values.length-covered.size-slotsAfter;
-    const choice=candidates.filter(candidate=>candidate.ids.length<=maxNames&&candidate.ids.every(i=>!covered.has(i)))
-      .sort((a,b)=>Number(used.has(a.key))-Number(used.has(b.key))||
-        Number(families.has(a.family))-Number(families.has(b.family))||
-        (selected.length===0?0:a.ids.length-b.ids.length)||a.tie-b.tie)[0];
-    if(!choice)break;
-    families.add(choice.family);
-    choice.ids.forEach(i=>covered.add(i));
-    selected.push(choice);
+function pickPacket(candidates,packets){
+  const ranges=candidates.filter(item=>item.family==='range');
+  const singles=candidates.filter(item=>item.ids.length===1);
+  for(const fallback of [false,true]){
+    for(const pair of candidates.filter(item=>item.ids.length===2)){
+      for(const range of ranges){
+        if(pair.ids.includes(range.ids[0]))continue;
+        const spare=singles.find(item=>!pair.ids.includes(item.ids[0])&&range.ids[0]!==item.ids[0]&&
+          (fallback||item.family!=='range')&&
+          !packets.has([range.key,pair.key,item.key].sort().join('|')));
+        if(spare)return [range,pair,spare];
+      }
+    }
   }
-  return {tips:selected.map(({text})=>text),tipKeys:selected.map(({key})=>key),trustSnapshot:[...values]};
+}
+
+export function createTips(values,history,names,rng,playerCount=1){
+  const recent=history.slice(-tipSettings.repeatWindow);
+  const candidates=tipCandidates(values,history.at(-1)?.trustSnapshot,names);
+  const tipPackets=Array.from({length:playerCount});
+  const exposure=new Map(), packets=new Set();
+  for(let seat=0;seat<playerCount;seat++){
+    const index=(seat+history.length)%playerCount;
+    const used=new Set(recent.flatMap(report=>report.tipPackets?.[index]?.keys??report.tipKeys??[]));
+    const ordered=candidates.map(item=>({item,tie:rng()})).sort((a,b)=>
+      (exposure.get(a.item.key)??0)-(exposure.get(b.item.key)??0)||
+      Number(used.has(a.item.key))-Number(used.has(b.item.key))||a.tie-b.tie).map(({item})=>item);
+    const picked=pickPacket(ordered,packets);
+    const keys=picked.map(({key})=>key);
+    packets.add(keys.slice().sort().join('|'));
+    for(const key of keys)exposure.set(key,(exposure.get(key)??0)+1);
+    tipPackets[index]={tips:picked.map(({text})=>text),keys};
+  }
+  return {tipPackets,trustSnapshot:[...values]};
 }

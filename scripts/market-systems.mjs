@@ -48,17 +48,22 @@ for(const size of [1,4,10]){
       const result=game.history.at(-1);
       moves.push(...result.changes.map(Math.abs));
       const candidates=new Map(tipCandidates(result.trustSnapshot,game.history.at(-2)?.trustSnapshot,names).map(item=>[item.text,item]));
-      if(result.tips.length!==3)throw Error('Missing tips');
-      const seen=new Set(), groups=new Set();
-      for(const message of result.tips){
-        const tip=candidates.get(message);
-        if(!tip)throw Error('Untrue tip');
-        if(tip.ids.some(id=>seen.has(id)))sameSpotlight++;
-        tip.ids.forEach(id=>seen.add(id));
-        if(groups.has(tip.family))sameFamily++;
-        groups.add(tip.family);
-        tipTypes[tip.family]=(tipTypes[tip.family]??0)+1;
-        tipCount++;
+      if(result.tipPackets.length!==size||new Set(result.tipPackets.map(packet=>packet.keys.slice().sort().join('|'))).size!==size){
+        throw Error('Missing or duplicated personal packets');
+      }
+      for(const {tips} of result.tipPackets){
+        if(tips.length!==3)throw Error('Missing tips');
+        const seen=new Set(), groups=new Set();
+        for(const message of tips){
+          const tip=candidates.get(message);
+          if(!tip)throw Error('Untrue tip');
+          if(tip.ids.some(id=>seen.has(id)))sameSpotlight++;
+          tip.ids.forEach(id=>seen.add(id));
+          if(groups.has(tip.family))sameFamily++;
+          groups.add(tip.family);
+          tipTypes[tip.family]=(tipTypes[tip.family]??0)+1;
+          tipCount++;
+        }
       }
       if(round<totalRounds)act(game,'next',{},rng);
     }

@@ -54,7 +54,7 @@ export function runCracks(game,stocks,shuffled,rng){
     const [title,text]=upper?resetGreetings[account]:apologies[account];
     const comments=shuffled(upper?upperComments:lowerComments,rng).slice(0,3);
     if(removed.length)comments.push('전에 올렸던 글도 몇 개 없어졌네.');
-    crackPosts[account]={account,symbol:null,direction:0,impact:0,roll:0,artVariant:upper?1:2,title,voice:title,
+    crackPosts[account]={account,symbol:null,direction:0,impact:0,artVariant:upper?1:2,title,voice:title,
       caption:upper?text:`${subject} 건으로 글을 남깁니다. ${text}`,
       comments:comments.map((text,i)=>({id:`crack-${game.round}-${account}-${i}`,round:game.round,name:speaker[i],text})),
     };

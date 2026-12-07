@@ -38,14 +38,9 @@ const hosts=[
 const pick=(items,rng)=>items[Math.floor(rng()*items.length)];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
-export function credibility(trust){
-  return {weight:(trust/100)**1.35, reversal:Math.max(0,(36-trust)/210), quiet:trust<40?trust/100+.33:1};
-}
-
 export function specialProfile(trust){
-  const {weight,reversal}=credibility(trust);
-  const good=weight*mediaBalance.highTrustBias;
-  const bad=reversal*mediaBalance.lowTrustBias*5;
+  const good=(trust/100)**1.35*mediaBalance.highTrustBias;
+  const bad=Math.max(0,(36-trust)/210)*mediaBalance.lowTrustBias*5;
   return [
     {sign:1,weight:.024+good},
     {sign:-1,weight:.024+bad},

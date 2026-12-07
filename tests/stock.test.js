@@ -7,22 +7,19 @@ import * as market from '../public/stock/engine.js';
 import {editorial,neutralEditorial} from '../public/stock/editorial.js';
 import {postReplies} from '../public/stock/replies.js';
 
-const {accounts,stocks,createMarket,changeTrust,emptyOrders,emptyActions,marketAction,marketView,playBots,postMove,marketReaction,totalRounds,priceMoveLimit}=market;
+const {accounts,stocks,createMarket,changeTrust,emptyOrders,emptyActions,marketAction,marketView,playBots,marketReaction,totalRounds,priceMoveLimit}=market;
 const step=(game,i,action,data={},rng)=>marketAction(game,i,{action,...data,round:game.round,phase:game.phase},rng);
 const seed=()=>{
   let state=5617;
   return ()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
 };
 
-test('market has independent stocks and credibility can suppress or reverse an unverified signal',()=>{
+test('market has independent stocks and audience reactions are based on influence',()=>{
   assert.equal(stocks.length,7);
   assert.equal(accounts.length,6);
   assert.equal(changeTrust(99,2),100);
   assert.equal(changeTrust(99,1),100);
   assert.equal(changeTrust(2,-20),0);
-  assert.equal(postMove(5,-1,12,.9),0);
-  assert.ok(postMove(5,-1,12,.01)>12);
-  assert.ok(Math.abs(postMove(40,1,12,.4))<Math.abs(postMove(80,1,12,.4)));
   const rng=()=>.5,game=createMarket(['나'],rng);
   assert.ok(stocks.some(stock=>stock.name==='아모르블룸'));
   assert.ok(!stocks.some(stock=>stock.name==='마이크로소프톤'));
@@ -380,12 +377,17 @@ for(const size of [1,10])test(`online market runs 12 rounds for ${size} seat(s) 
     await Promise.all(keys.map(key=>go(key,'influence',round,'action',{actions:emptyActions()})));
     const results=await view(host.key);
     assert.equal(results.history.at(-1).tips.length,3);
-    assert.deepEqual((await view(keys.at(-1))).history.at(-1).tips,results.history.at(-1).tips);
+    const playerReports=await Promise.all(keys.map(view));
+    const assigned=playerReports.map(result=>result.history.at(-1).tips);
+    assert.equal(new Set(assigned.map(tips=>tips.slice().sort().join('|'))).size,size);
+    assert.ok(assigned.every(tips=>tips.length===3));
+    assert.deepEqual((await view(keys.at(-1))).history.at(-1).tips,assigned.at(-1));
     assert.equal(results.history.at(-1).changes.length,7);
     assert.equal(results.history.at(-1).posts.length,6);
     assert.ok(results.history.at(-1).changes.every(n=>Math.abs(n)<=priceMoveLimit));
     assert.equal(results.history.length,round);
-    assert.ok(results.history.every(report=>!Object.hasOwn(report,'influenceSnapshot')&&!Object.hasOwn(report,'trustSnapshot')&&!Object.hasOwn(report,'tipKeys')));
+    assert.ok(results.history.every(report=>!Object.hasOwn(report,'influenceSnapshot')&&!Object.hasOwn(report,'trustSnapshot')&&
+      !Object.hasOwn(report,'tipKeys')&&!Object.hasOwn(report,'tipPackets')));
     if([4,6,10].includes(round))assert.equal(results.influenceReveal.round,round===6?6:expected);
     else assert.equal(results.influenceReveal,null);
     if(round<totalRounds){
@@ -479,7 +481,10 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await click('gesture',{i:'3',j:'5'});
   await click('influence');
   assert.match(app.innerHTML,/R1 종가 공개/);
-  assert.match(app.innerHTML,/TURN 04/);
+  assert.match(app.innerHTML,/라운드 1 \/ 12/);
+  assert.match(app.innerHTML,/class="tip-device"/);
+  assert.match(app.innerHTML,/받는 사람 · 나/);
+  assert.doesNotMatch(app.innerHTML,/TURN 04/);
   assert.match(app.innerHTML,/공개 시세/);
   assert.match(app.innerHTML,/평균 매입가<\/dt><dd>65,000원/);
   handlers.change({target:{id:'chart-round',value:'0'}});
@@ -552,4 +557,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   const player=JSON.parse(saved.get('signal-market-practice-v1')).players[0];
   assert.equal(player.shares[5],0);
   assert.equal(player.shares[0],quantity);
+  await click('influence');
+  assert.match(app.innerHTML,/라운드 2 \/ 12/);
+  assert.match(app.innerHTML,/지난 제보 기록/);
 });
