@@ -54,6 +54,7 @@ export function strongThreshold(trust,sign){
 
 function chooseSpecial(game,rng){
   const b=mediaBalance;
+  if(game.round===1)return null;
   if(game.round-(game.lastSpecialRound??-99)<=b.gap)return null;
   const options=game.trusts.flatMap((trust,account)=>{
     if(game.round-game.lastExposure[account]<=b.targetCooldown)return [];

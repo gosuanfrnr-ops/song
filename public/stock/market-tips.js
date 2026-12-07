@@ -1,4 +1,10 @@
 export const tipSettings={count:3,repeatWindow:2,ranges:[[0,35],[20,50],[35,65],[50,80],[65,100]]};
+export const intelSources=[
+  {id:'paper',label:'신문 읽기',icon:'▤'},
+  {id:'chat',label:'카톡으로 수다 떨기',icon:'●'},
+  {id:'forum',label:'커뮤질하기',icon:'▦'},
+];
+export const intelLimit=seats=>seats>=7?1:seats>=4?2:3;
 
 export function tipCandidates(values,previous,names){
   const candidates=[];
@@ -51,7 +57,9 @@ export function tipCandidates(values,previous,names){
   return candidates;
 }
 
-function pickPacket(candidates,packets){
+const packetKey=(keys,slots)=>slots.map(i=>keys[i]).sort().join('|');
+
+function pickPacket(candidates,packets,slots){
   const ranges=candidates.filter(item=>item.family==='range');
   const singles=candidates.filter(item=>item.ids.length===1);
   for(const fallback of [false,true]){
@@ -60,29 +68,37 @@ function pickPacket(candidates,packets){
         if(pair.ids.includes(range.ids[0]))continue;
         const spare=singles.find(item=>!pair.ids.includes(item.ids[0])&&range.ids[0]!==item.ids[0]&&
           (fallback||item.family!=='range')&&
-          !packets.has([range.key,pair.key,item.key].sort().join('|')));
+          !packets.has(packetKey([range.key,pair.key,item.key],slots)));
         if(spare)return [range,pair,spare];
       }
     }
   }
 }
 
-export function createTips(values,history,names,rng,playerCount=1){
-  const recent=history.slice(-tipSettings.repeatWindow);
-  const candidates=tipCandidates(values,history.at(-1)?.trustSnapshot,names);
+export function createTips(values,history,names,rng,playerCount=1,slots=[0,1,2]){
+  const records=history.slice(-tipSettings.repeatWindow).map(report=>report.intel??report);
+  const candidates=tipCandidates(values,records.at(-1)?.trustSnapshot,names);
   const tipPackets=Array.from({length:playerCount});
   const exposure=new Map(), packets=new Set();
   for(let seat=0;seat<playerCount;seat++){
     const index=(seat+history.length)%playerCount;
-    const used=new Set(recent.flatMap(report=>report.tipPackets?.[index]?.keys??report.tipKeys??[]));
+    const used=new Set(records.flatMap(report=>report.tipPackets?.[index]?.keys??report.tipKeys??[]));
     const ordered=candidates.map(item=>({item,tie:rng()})).sort((a,b)=>
       (exposure.get(a.item.key)??0)-(exposure.get(b.item.key)??0)||
       Number(used.has(a.item.key))-Number(used.has(b.item.key))||a.tie-b.tie).map(({item})=>item);
-    const picked=pickPacket(ordered,packets);
+    const picked=pickPacket(ordered,packets,slots);
     const keys=picked.map(({key})=>key);
-    packets.add(keys.slice().sort().join('|'));
+    packets.add(packetKey(keys,slots));
     for(const key of keys)exposure.set(key,(exposure.get(key)??0)+1);
     tipPackets[index]={tips:picked.map(({text})=>text),keys};
   }
   return {tipPackets,trustSnapshot:[...values]};
+}
+
+export function createIntel(round,values,history,names,seats,rng){
+  const count=intelLimit(seats);
+  const offset=(round-1)%tipSettings.count;
+  const slots=Array.from({length:count},(_,i)=>(offset+i)%tipSettings.count).sort((a,b)=>a-b);
+  const {tipPackets,trustSnapshot}=createTips(values,history,names,rng,intelSources.length,slots);
+  return {tipPackets:tipPackets.map(({tips,keys})=>({tips:slots.map(i=>tips[i]),keys:slots.map(i=>keys[i])})),trustSnapshot};
 }

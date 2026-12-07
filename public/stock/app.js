@@ -1,7 +1,7 @@
 import {
-  stocks, accounts, gestures, totalRounds, startCash, influencePerRound,
+  stocks, accounts, gestures, totalRounds, startCash, influencePerRound, intelSources,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=personal-tips';
+} from './engine.js?v=intel-choice';
 import {postReplies} from './replies.js?v=market-turns';
 
 const app=document.querySelector('#market');
@@ -18,7 +18,7 @@ const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 const money=n=>n.toLocaleString('ko-KR');
 const signed=n=>(n>0?'+':'')+String(n);
 const color=n=>n>0?'up':n<0?'down':'flat';
-const steps={trade:'거래',action:'행동',result:'시세 공개',tip:'익명의 제보',end:'최종 정산'};
+const steps={trade:'거래',intel:'정보 탐색',action:'행동',result:'시세 공개',tip:'익명의 제보',end:'최종 정산'};
 let game=null, view=null, busy=false, error='', phaseKey='', revision=0, socket=null;
 let orders=emptyOrders(), actions=emptyActions();
 let chartStock=0;
@@ -41,11 +41,11 @@ function countOptions(){
 
 function primer(){
   return `<div class="rule-note"><details><summary>게임 규칙</summary>
-    <p>미디어를 보고 매수·매도를 확정한 뒤, 행동 턴에 SNS 계정의 영향력과 신뢰도를 조절하세요. 종가가 확정되면 익명의 제보가 공개됩니다.</p>
+    <p>미디어를 보고 주문을 확정하세요. 모두 거래 턴을 종료하면 신문, 단톡방, 커뮤니티 중 한 곳에서 단서를 확인합니다. 이어서 행동 턴에 SNS 계정의 영향력과 신뢰도를 조절합니다.</p>
     <p>SGJ와 CYC의 기본 영향력은 각각 15~50%입니다. 언론과 유튜버의 신뢰도는 100%입니다. 계정 특수 보도는 그 라운드의 영향력에만 반영됩니다.</p>
     <p>일반 SNS의 영향력과 신뢰도는 합계 50%로 시작합니다. 종목 글에 시장이 반응할 확률은 유효 영향력이 정하고, 신뢰도는 미디어의 계정 보도와 제보에 쓰입니다. 차트는 라운드 정산이 끝나면 갱신됩니다.</p>
     <p>기본 영향력이 100%를 넘거나 0% 아래로 내려가면 다음 라운드에 계정 활동이 바뀝니다.</p>
-    <p>SNS 피드는 종목 소식 75%, 잡담 5%, 영향력+와 영향력- 각각 10% 비율로 섞입니다. SGJ는 종목 뉴스나 생활 뉴스를 방송합니다.</p>
+    <p>1라운드는 종목 소식과 잡담으로 시작합니다. 2라운드부터 SNS에 영향력+와 영향력- 소식이 각각 10% 비율로 섞입니다.</p>
     <p>영향력이 바뀌면 과거 종목 글 최대 3개의 효과가 달라집니다. 영향력이 오르면 원래의 호재나 악재가 세지고, 내리면 약해집니다. 오래된 글의 영향은 작고 삭제된 글은 제외됩니다.</p>
     <p>라운드마다 네티즌력 ${influencePerRound}점을 받습니다. 남은 점수는 라운드가 끝나면 소멸합니다. 참가자들이 같은 능력치에 같은 방향으로 행동하면 최대 3%p가 보태집니다.</p>
     <p>시작 현금 ${money(startCash)}원. ${totalRounds}라운드 종료 시 현금과 주식 평가액의 합을 비교합니다.</p>
@@ -280,7 +280,7 @@ function social(){
   const left=Math.max(0,view.own.gauge-actionCost(actions));
   const report=view.history.at(-1);
   const posts=report?.round===view.round?report.posts:view.posts;
-  return `<section class="social-section"><div class="section-title"><h2>시장 피드</h2>${view.phase==='action'?`<span class="gauge">남은 네티즌력 <b>${left}점</b></span>`:''}</div>
+  return `<section class="social-section" id="market-feed"><div class="section-title"><h2>시장 피드</h2>${view.phase==='action'?`<span class="gauge">남은 네티즌력 <b>${left}점</b></span>`:''}</div>
     <div class="social-grid">${posts.map((post,i)=>{
       const info=accounts[post.account];
       const legacyEvent=view.accountEvents?.find(event=>event.account===post.account);
@@ -327,7 +327,7 @@ function quote(nextOrders=orders){
 }
 
 function canTrade(){
-  return view?.phase==='trade'&&!view.players[view.own.i].ready;
+  return view?.phase==='trade'&&!view.own.tradeCommitted;
 }
 
 function selectOrderStock(index){
@@ -363,8 +363,19 @@ function orderEstimate({amount,cash,error}){
 }
 
 function tradeDesk(){
-  if(!canTrade())return '';
-  const stock=stocks[chartStock], price=view.prices[chartStock];
+  if(view.phase!=='trade')return '';
+  if(!canTrade()){
+    const ready=view.players.filter(player=>player.ready).length;
+    const filled=view.own.tradeOrders?.flatMap((quantity,i)=>quantity?
+      [`${stocks[i].name} ${quantity>0?'매수':'매도'} ${Math.abs(quantity)}주`]:[]);
+    return `<section class="market-panel trade-desk trade-locked" id="trade-desk"><div>
+      <h2>주문 확정 완료</h2><span>체결 후 현금 <b>${money(view.own.cash)}원</b></span>
+      ${filled?`<p class="filled-orders">${filled.length?filled.join(' · '):'이번 라운드 주문 없음'}</p>`:''}</div>
+      ${view.players[view.own.i].ready?`<p role="status">거래 종료 ${ready}/${view.players.length}명 · 다른 참가자 대기 중</p>`:
+        button('endTrade','거래 턴 종료','','primary')}
+    </section>`;
+  }
+  const price=view.prices[chartStock];
   const {available,limit}=orderCapacity();
   const preview=orderPreview(), buying=orderSide==='buy';
   const holdings=view.own.shares[chartStock];
@@ -402,7 +413,7 @@ function tradeDesk(){
       ${queued.length?`<ul>${queued.map(({amount,i})=>`<li><b>${stocks[i].name}</b><span class="${amount>0?'up':'down'}">${amount>0?'매수':'매도'} ${Math.abs(amount)}주</span>
         <span>${money(Math.abs(amount)*view.prices[i])}원</span>${button('order-remove','취소',`data-i="${i}" aria-label="${stocks[i].name} 주문 취소"`)}</li>`).join('')}</ul>`:'<p>담은 주문이 없습니다.</p>'}
       ${error?`<p class="order-warning">${esc(error)}</p>`:''}<div class="batch-confirm"><span>확정 후 현금 <b>${money(quote().cash)}원</b></span>
-      ${button('trade',queued.length?`주문 ${queued.length}건 확정`:'거래 없이 진행','','primary')}</div>
+      ${button('trade',queued.length?`주문 ${queued.length}건 확정`:'주문 없이 확정','','primary')}</div>
     </div></div></div></section>`;
 }
 
@@ -527,7 +538,7 @@ function results(){
   if(view.phase==='result'){
     return `${highlights}<div class="round-control"><span>R${view.round} 종가 공개</span>${view.host?button('next','다음 라운드','','primary'):'<b>방장이 다음 라운드를 열기를 기다리는 중</b>'}</div>`;
   }
-  if(view.players[view.own.i].ready){
+  if(view.phase==='action'&&view.players[view.own.i].ready){
     return `<p class="waiting">제출 완료 · ${view.players.filter(p=>p.ready).length}/${view.players.length}명 준비</p>`;
   }
   return '';
@@ -540,20 +551,48 @@ function highlightTip(sentence){
   return sentence.split(new RegExp(`(${pattern})`,'gu')).map((part,i)=>i%2?`<strong>${esc(part)}</strong>`:esc(part)).join('');
 }
 
+function chatTip(tip){
+  return tip.replace(/(?:하는 것으로 확인됐습니다|로 확인됐습니다|있습니다|속합니다|높습니다|낮습니다|못 미칩니다|내려갔습니다|높아졌습니다|움직였습니다|올랐습니다|커졌습니다|좁혀졌습니다|나옵니다|입니다)\.$/u,
+    ending=>({'하는 것으로 확인됐습니다.':'한대 ㅋㅋ','로 확인됐습니다.':'래 ㅋㅋ','있습니다.':'있다던데ㅋㅋ',
+      '속합니다.':'속한대ㅋㅋ','높습니다.':'높대ㅋㅋ','낮습니다.':'낮대ㅋㅋ','못 미칩니다.':'못 미친대 ㅋㅋ',
+      '내려갔습니다.':'내려갔대ㅋㅋ','높아졌습니다.':'높아졌대ㅋㅋ','움직였습니다.':'움직였대ㅋㅋ',
+      '올랐습니다.':'올랐대ㅋㅋ','커졌습니다.':'커졌대ㅋㅋ','좁혀졌습니다.':'좁혀졌대ㅋㅋ','입니다.':'래ㅋㅋ'})[ending]??ending);
+}
+
+function intelReadout({source,tips}){
+  if(source==='chat'){
+    const friends=['수진','재민','하루'];
+    return `<div class="intel-readout intel-chat"><header><b>장 끝나고 수다방</b><small>단체 채팅</small></header>
+      <ul><li><small>수진</small><span>야 소문 들었냐?ㅋㅋㅋ</span></li>${tips.map((tip,i)=>
+        `<li><small>${friends[i]}</small><span>${highlightTip(chatTip(tip))}</span></li>`).join('')}</ul></div>`;
+  }
+  if(source==='paper')return `<div class="intel-readout intel-paper"><header><b>오늘의 시장신문</b><small>라운드 ${view.round} · 온라인 여론면</small></header>
+    <ul>${tips.map(tip=>`<li>${highlightTip(tip)}</li>`).join('')}</ul></div>`;
+  return `<div class="intel-readout intel-forum"><header><b>개미게시판</b><small>실시간 글</small></header><ul>${tips.map(tip=>
+    `<li><small>익명 · 정보글</small><span>${highlightTip(tip)}</span></li>`).join('')}</ul></div>`;
+}
+
 function tipsPanel(){
-  const reports=view.history.filter(report=>report.tips?.length);
-  const latest=reports.at(-1);
-  const current=latest?.round===view.round&&['tip','end'].includes(view.phase);
-  if(!latest)return '';
-  const items=(report,animate=false)=>`<ol class="tip-messages">${report.tips.map((tip,i)=>
-    `<li${animate?` style="--reveal:${i*85}ms"`:''}>${highlightTip(tip)}</li>`).join('')}</ol>`;
-  return `<section class="tip-panel" aria-label="개인 제보함"${current?' id="anonymous-tips"':''}><div class="tip-device">
-    <div class="tip-screen"><div class="tip-status"><span>${current?`라운드 ${latest.round} / ${view.total}`:'제보함'}</span><span>비공개</span></div>
-    ${current?`<div class="tip-thread"><header class="tip-header"><span aria-hidden="true">◉</span><div><h2>익명의 제보</h2><p>보낸 사람 · 확인 불가</p><p>받는 사람 · ${esc(view.players[view.own.i].name)}</p></div></header>
-      ${items(latest,true)}</div>${view.phase==='tip'?`<div class="tip-next">${view.host?button('next','다음 라운드 준비','','primary'):'<b>방장이 다음 라운드를 열기를 기다리는 중</b>'}</div>`:''}`:''}
-    ${reports.length>Number(current)?`<details><summary>지난 제보 기록</summary>${reports.slice(0,current?-1:reports.length).reverse()
-      .map(report=>`<div class="tip-archive"><b>R${report.round}</b>${items(report)}</div>`).join('')}</details>`:''}
-  </div></div></section>`;
+  const intel=view.intel;
+  const reports=view.history.filter(report=>report.intel?.tips?.length||report.tips?.length);
+  const last=reports.at(-1);
+  const legacy=!intel&&last?.round===view.round&&['tip','end'].includes(view.phase)?last:null;
+  if(!intel&&!reports.length)return '';
+  const label=source=>intelSources.find(item=>item.id===source)?.label;
+  return `<section class="market-panel intel-panel" id="anonymous-tips" aria-label="정보 탐색"><header class="intel-heading">
+    <span>라운드 ${view.round} / ${view.total}</span><h2>${intel?'정보 탐색':'제보 기록'}</h2></header>
+    ${view.phase==='intel'&&!intel?.source?`<p>어디서 소식을 들을까? 한 곳을 고르면 단서 ${intel.limit}개를 확인해.</p>
+      <div class="intel-choices">${intelSources.map(source=>button('readIntel',`<span aria-hidden="true">${source.icon}</span>${source.label}`,
+        `data-source="${source.id}"`,source.id)).join('')}</div>`:''}
+    ${intel?.source?intelReadout(intel):''}
+    ${intel?.source&&view.phase==='intel'?`<p class="intel-wait">정보 확인 ${view.players.filter(player=>player.ready).length}/${view.players.length}명</p>`:''}
+    ${intel?.source&&view.phase==='action'&&!view.players[view.own.i].ready?'<p class="intel-wait"><a href="#market-feed">행동 턴으로 이동 ↑</a></p>':''}
+    ${legacy?`<ul class="intel-legacy">${legacy.tips.map(tip=>`<li>${highlightTip(tip)}</li>`).join('')}</ul>
+      ${view.phase==='tip'?(view.host?button('next','다음 라운드 준비','','primary'):'방장이 다음 라운드를 열기를 기다리는 중'):''}`:''}
+    ${reports.some(report=>report.round<view.round)?`<details><summary>지난 제보 기록</summary>${reports.filter(report=>report.round<view.round).reverse()
+      .map(report=>`<div class="intel-archive"><b>R${report.round}${report.intel?' · '+label(report.intel.source):''}</b>
+        <ul>${(report.intel?.tips??report.tips).map(tip=>`<li>${highlightTip(tip)}</li>`).join('')}</ul></div>`).join('')}</details>`:''}
+  </section>`;
 }
 
 function history(){
@@ -570,7 +609,7 @@ function render(){
   const quantityFocused=document.activeElement?.id==='order-quantity';
   const chart=chartData();
   const settled=view.history.at(-1)?.round===view.round?view.history.at(-1):null;
-  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span>${canTrade()?'<a href="#trade-desk">주문 ↓</a>':''}<a href="#stock-chart">주가 차트 ↓</a>${settled?.tips?.length&&['tip','end'].includes(view.phase)?'<a href="#anonymous-tips">제보 ↓</a>':''}</div>
+  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span>${view.phase==='trade'?'<a href="#trade-desk">주문 ↓</a>':''}<a href="#stock-chart">주가 차트 ↓</a>${view.intel||view.phase==='tip'?'<a href="#anonymous-tips">정보 ↓</a>':''}</div>
     <div><span>현금 <b>${money(view.own.cash)}원</b></span><span>총 자산 <b>${money(view.own.worth)}원</b></span></div>
   </div>${broadcast()}${social()}${tradeDesk()}${marketTable(chart)}${tipsPanel()}${results()}${replaySummary(settled)}${influenceBrief()}${watchBoard()}${history()}${primer()}${status}`;
   drawPriceChart(chart);
@@ -581,9 +620,11 @@ function useView(next){
   if(online&&next.revision<revision)return;
   revision=next.revision||0;
   const stage=next.round+':'+next.phase;
+  const openIntel=next.phase==='intel'&&stage!==phaseKey;
   if(stage!==phaseKey){orders=emptyOrders();actions=emptyActions();orderSide='buy';orderQuantity='1';phaseKey=stage}
   view=next;
   render();
+  if(openIntel)app.querySelector('#anonymous-tips')?.scrollIntoView({block:'start'});
 }
 
 function updateLocal(){
@@ -739,6 +780,7 @@ app.addEventListener('click',async event=>{
     }else if(act==='clear-gesture'){actions[i].fill(0);render()}
     else if(act==='watch')await submit(act,{symbol:view.players[view.own.i].watch===i?null:i});
     else if(act==='trade')await submit(act,{orders});
+    else if(act==='readIntel')await submit(act,{source:button.dataset.source});
     else if(act==='influence')await submit(act,{actions});
     else await submit(act);
   }catch(e){error=e.message;render()}finally{

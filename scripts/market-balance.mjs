@@ -37,6 +37,9 @@ function match(seed,size,variant) {
     const rng=rngFor(seed+round*7919);
     playBots(game,rng);
     act(game,0,'trade',{orders:strategy(game)},rng);
+    act(game,0,'endTrade',{},rng);
+    playBots(game,rng);
+    act(game,0,'readIntel',{source:'paper'},rng);
     playBots(game,rng);
     const actions=emptyActions();
     const direction=variant==='support'?1:-1;

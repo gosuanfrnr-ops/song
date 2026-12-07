@@ -246,37 +246,42 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .replay-summary button { min-height:34px; text-align:left; padding:3px 7px }
 .replay-summary li > span { color:var(--muted) }
 .new-badge { display:inline-block; padding:1px 4px; border-radius:4px; font-size:10px; color:#1c242b; background:#ffcf83 }
-.tip-panel { width:min(100%,390px); margin:18px auto; scroll-margin-top:12px }
-.tip-device { position:relative; padding:8px; border:1px solid #687a8d; border-radius:30px;
-  background:#080d16; box-shadow:0 12px 28px #03070a80,inset 0 0 0 2px #2a3747 }
-.tip-device::before { content:''; position:absolute; z-index:1; top:16px; left:50%; width:40px; height:9px;
-  transform:translateX(-50%); border-radius:8px; background:#080d16 }
-.tip-screen { overflow:hidden; padding:7px 12px 14px; border-radius:22px; background:linear-gradient(#18293a,#101c2a) }
-.tip-status { display:flex; justify-content:space-between; gap:16px; padding:2px 1px 8px; margin-bottom:9px;
-  border-bottom:1px solid #3d5267; font-size:11px; color:#c6d6e8; font-variant-numeric:tabular-nums }
-.tip-thread { display:grid; gap:8px }
-.tip-header { display:flex; gap:8px; align-items:center }
-.tip-header > span { flex:none; font-size:21px; color:#9ee9e8; border-radius:50%; background:#293e54; padding:2px 8px }
-.tip-header h2,.tip-header p { margin:0 }
-.tip-header h2 { font-size:17px }
-.tip-header p { color:var(--muted); font-size:11px; overflow-wrap:anywhere }
-.tip-messages { display:grid; gap:8px; list-style:none; margin:0 0 8px; padding:0 }
-.tip-messages li { padding:8px 10px; background:#273f53; border-radius:4px 12px 12px 12px;
-  color:#eaf3fb; font-size:13px; overflow-wrap:anywhere; animation:tip-reveal .22s ease-out both;
-  animation-delay:var(--reveal,0ms) }
-.tip-messages li strong { color:#a7f6e6 }
-.tip-next { display:flex; justify-content:flex-end; padding-top:4px; font-size:12px }
-.tip-screen details { margin-top:8px; color:var(--muted); font-size:12px }
-.tip-archive { padding:5px 0; margin-top:4px }
-@media(min-width:760px) {
-  .tip-panel { width:min(100%,690px) }
-  .tip-device { padding:14px; border-radius:24px }
-  .tip-device::before { top:6px; width:5px; height:5px; background:#425c78 }
-  .tip-screen { padding:10px 16px 14px; border-radius:13px }
-  .tip-thread { grid-template-columns:140px minmax(0,1fr); gap:12px; align-items:start }
-  .tip-header { flex-direction:column; align-items:flex-start; height:100%; padding:5px 12px 0 0; border-right:1px solid #3d5267 }
-}
-@keyframes tip-reveal { from { opacity:.4; transform:translateY(4px) } to { opacity:1; transform:translateY(0) } }
+.intel-panel { width:min(100%,720px); margin:16px auto; padding:clamp(12px,3vw,21px); scroll-margin-top:12px;
+  background:linear-gradient(160deg,#1a2b43,#172132 70%); border-color:#4c6385 }
+.intel-heading { margin-bottom:9px }
+.intel-heading > span { font-size:12px; color:#a9bfe5; font-variant-numeric:tabular-nums }
+.intel-heading h2 { margin:0 }
+.intel-panel > p { color:#c2d2e6; font-size:13px; margin:0 0 8px }
+.intel-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
+.intel-choices button { display:flex; align-items:center; justify-content:center; gap:7px; min-height:44px; font-weight:750 }
+.intel-choices .paper { background:#e7dbc3; color:#322719; border-color:#a9997b }
+.intel-choices .chat { background:#ffda6b; color:#392c0f; border-color:#eac65c }
+.intel-choices .forum { background:#304a70; color:#e2edff; border-color:#5676a5 }
+.intel-readout { overflow:hidden; border-radius:9px; font-size:14px }
+.intel-readout header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:3px 8px; padding:8px 12px }
+.intel-readout ul { margin:0; padding:8px 12px 12px; list-style:none; display:grid; gap:8px }
+.intel-readout li { overflow-wrap:anywhere }
+.intel-chat { color:#242d3a; background:#abc4d7; max-width:480px; margin:auto }
+.intel-chat header { background:#f6d16a; color:#312b28 }
+.intel-chat header small,.intel-chat li small { color:#3c4857 }
+.intel-chat li { display:grid; justify-items:start; gap:2px }
+.intel-chat li span { display:inline-block; max-width:94%; padding:7px 9px; border-radius:3px 11px 11px 11px; background:#fffdf6 }
+.intel-chat li:first-child span { background:#fff0ac }
+.intel-chat li strong { color:#154b65 }
+.intel-paper { color:#302619; background:#f4e8d1; border:1px solid #a79073 }
+.intel-paper header { border-bottom:4px double #5e503b }
+.intel-paper header b { font:800 clamp(19px,4vw,28px)/1.2 Batang,Georgia,serif }
+.intel-paper header small { color:#5c4e3b }
+.intel-paper li { border-bottom:1px solid #b5a78f; padding:4px 0 6px }
+.intel-paper li:last-child { border:0; padding-bottom:0 }
+.intel-forum { color:#d9e8f8; border:1px solid #4d6a9b; background:#17273e }
+.intel-forum header { background:#2b466d }
+.intel-forum li { display:grid; border-bottom:1px solid #344c71; padding:3px 0 5px }
+.intel-forum li small { color:#9eb9dc }
+.intel-panel .intel-wait { margin:8px 0 0; text-align:right }
+.intel-panel details { margin-top:8px; color:var(--muted); font-size:13px }
+.intel-archive { padding:5px 0; margin-top:4px; border-top:1px solid var(--line) }
+.intel-archive ul { padding-left:21px; margin:3px 0 }
 .social-body .legacy-account-story { border-left:2px solid currentColor; padding-left:5px }
 .social-body .profile-reactions { margin:5px 0 8px; opacity:.85 }
 .market-swings { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 }
@@ -355,7 +360,7 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .chart-history ol { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:4px 12px; list-style:none; margin:5px 0; padding:0 }
 .chart-history li { display:flex; justify-content:space-between; gap:4px; color:var(--muted) }
 .chart-history li b { color:var(--text); font-variant-numeric:tabular-nums }
-@media(prefers-reduced-motion:reduce) { .media-trust,.crowd i,.tip-panel li { animation:none!important } }
+@media(prefers-reduced-motion:reduce) { .media-trust,.crowd i { animation:none!important } }
 .stock-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums }
 .stock-table th,.stock-table td { padding:7px 4px; text-align:right; border-bottom:1px solid var(--line) }
 .stock-table th:first-child { text-align:left }
@@ -365,6 +370,10 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .down { color:var(--falling) }
 .flat { color:var(--muted) }
 .trade-desk { scroll-margin-top:12px; background:#111c2a }
+.trade-locked { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px }
+.trade-locked h2,.trade-locked p { margin:0 }
+.trade-locked span,.trade-locked p { color:var(--muted); font-size:13px }
+.trade-locked .filled-orders { margin-top:4px; color:var(--text) }
 .trade-layout { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:12px }
 .trade-quotes,.order-ticket,.order-batch { padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--panel) }
 .trade-quotes .stock-table td { white-space:nowrap }
@@ -423,6 +432,7 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   .entry-modes a { padding:12px }
   .social-thumb { aspect-ratio:2.4 / 1 }
   .social-card .insta-photo { aspect-ratio:1.65 }
+  .intel-choices { grid-template-columns:1fr }
   .stock-table { font-size:13px }
   .stock-table th,.stock-table td { padding-right:2px; padding-left:2px }
   .stock-table small { font-size:10px }

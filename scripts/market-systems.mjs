@@ -1,17 +1,18 @@
 import {createMarket, marketAction, playBots, emptyOrders, emptyActions, totalRounds} from '../public/stock/engine.js';
-import {tipCandidates} from '../public/stock/market-tips.js';
+import {intelLimit, tipCandidates} from '../public/stock/market-tips.js';
 
 const samples=Number(process.argv[2]??250);
+const sizes=process.argv[3]?.split(',').map(Number)??[1,4,10];
 const percent=(part,total)=>Number((100*part/total).toFixed(2));
 const rngFor=seed=>()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
 const act=(game,action,data,rng)=>marketAction(game,0,{action,round:game.round,phase:game.phase,...data},rng);
 
-for(const size of [1,4,10]){
+for(const size of sizes){
   const total=samples*totalRounds;
   const media={}, events={}, target=Array(6).fill(0), cracks={upper:0,lower:0}, tipTypes={};
   const bands=Array.from({length:3},()=>({opportunities:0,up:0,down:0}));
   const moves=[];
-  let exposureCount=0, consecutive=0, repeated=0, tipCount=0, sameFamily=0, sameSpotlight=0;
+  let exposureCount=0, consecutive=0, repeated=0, tipCount=0, sameFamily=0, sameSpotlight=0, identicalSources=0;
   for(let seed=1;seed<=samples;seed++){
     const rng=rngFor(seed*6337+size*2199);
     const game=createMarket(Array.from({length:size},(_,i)=>`Player ${i}`),rng);
@@ -20,6 +21,7 @@ for(const size of [1,4,10]){
     for(let round=1;round<=totalRounds;round++){
       const {broadcast}=game;
       const {media:{name,kind},cause}=broadcast;
+      if(round===1&&(cause||game.posts.some(post=>post.accountTrend)))throw Error('Account event in first round');
       media[name]=(media[name]??0)+1;
       game.trusts.forEach(value=>bands[value<25?0:value<50?1:2].opportunities++);
       if(cause){
@@ -36,6 +38,9 @@ for(const size of [1,4,10]){
       }
       playBots(game,rng);
       act(game,'trade',{orders:emptyOrders()},rng);
+      act(game,'endTrade',{},rng);
+      playBots(game,rng);
+      act(game,'readIntel',{source:'paper'},rng);
       playBots(game,rng);
       const actions=emptyActions();
       const account=Math.floor(rng()*6);
@@ -47,12 +52,13 @@ for(const size of [1,4,10]){
       }
       const result=game.history.at(-1);
       moves.push(...result.changes.map(Math.abs));
-      const candidates=new Map(tipCandidates(result.trustSnapshot,game.history.at(-2)?.trustSnapshot,names).map(item=>[item.text,item]));
-      if(result.tipPackets.length!==size||new Set(result.tipPackets.map(packet=>packet.keys.slice().sort().join('|'))).size!==size){
-        throw Error('Missing or duplicated personal packets');
-      }
-      for(const {tips} of result.tipPackets){
-        if(tips.length!==3)throw Error('Missing tips');
+      const {tipPackets,trustSnapshot}=result.intel;
+      const previous=game.history.at(-2)?.intel?.trustSnapshot;
+      const candidates=new Map(tipCandidates(trustSnapshot,previous,names).map(item=>[item.text,item]));
+      if(tipPackets.length!==3)throw Error('Missing sources');
+      if(new Set(tipPackets.map(packet=>packet.keys.slice().sort().join('|'))).size!==3)identicalSources++;
+      for(const {tips} of tipPackets){
+        if(tips.length!==intelLimit(size))throw Error('Wrong number of tips');
         const seen=new Set(), groups=new Set();
         for(const message of tips){
           const tip=candidates.get(message);
@@ -73,6 +79,6 @@ for(const size of [1,4,10]){
     media,target,consecutive,repeated,cracks,trustBands:bands.map(({opportunities,up,down},i)=>
       ({range:['0–24','25–49','50–100'][i],opportunities,up:percent(up,opportunities),down:percent(down,opportunities)})),
     stock:{flat:percent(moves.filter(n=>n===0).length,moves.length),p95:moves[Math.floor(.95*moves.length)],max:moves.at(-1)},
-    tips:{count:tipCount,types:tipTypes,repeatFamily:sameFamily,overlap:sameSpotlight}};
+    tips:{count:tipCount,types:tipTypes,repeatFamily:sameFamily,overlap:sameSpotlight,identicalSources}};
   console.log(JSON.stringify(report));
 }
