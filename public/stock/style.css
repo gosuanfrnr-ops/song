@@ -404,10 +404,41 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .order-batch .trade-fills p { margin-top:3px }
 .trade-layout { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:12px }
 .trade-quotes,.order-ticket,.order-batch { padding:12px; border:1px solid var(--line); border-radius:8px; background:var(--panel) }
-.trade-quotes .stock-table td { white-space:nowrap }
 .quote-stock { width:100%; padding:5px 7px; border-color:transparent; background:transparent; text-align:left }
 .quote-stock[aria-pressed=true] { border-color:#509d9c; background:#1f3b45 }
-.quote-stock small { font-size:10px }
+.quote-stock small { color:var(--muted);font-size:11px }
+.quotes-heading {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:7px;margin-bottom:10px}
+.quotes-heading h2 {margin:0}
+.quotes-heading a {color:var(--cyan);font-weight:700}
+.holdings-strip {padding:9px 10px;border:1px solid #426268;border-radius:8px;background:#172e38}
+.holdings-strip h3 {margin:0;font-size:14px}
+.holdings-strip h3 small {margin-left:5px;color:var(--cyan)}
+.holdings-strip p {margin:4px 0 0;color:var(--muted);font-size:12px}
+.holdings-strip ul {display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 0;padding:0;list-style:none}
+.holdings-strip li {padding:3px 7px;border-radius:5px;background:#244652;font-size:12px}
+.holdings-strip li b {margin-left:3px;color:#dbfff7;font-variant-numeric:tabular-nums}
+.quick-order-note {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;margin:10px 0 5px;color:var(--muted);font-size:12px}
+.stock-orders {display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.stock-order-row {
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 7px;
+  grid-template-areas:'stock price controls' 'held price controls';
+  padding:3px 5px 5px;border:1px solid var(--line);border-radius:7px;background:#121e2e
+}
+.stock-order-row.is-held {border-color:#47777b;background:#192f3b}
+.stock-order-row .quote-stock {grid-area:stock;min-height:34px;padding:2px 3px;line-height:1.15;overflow-wrap:anywhere}
+.stock-order-row .quote-stock b {font-size:14px}
+.stock-order-row .quote-stock small {display:block;margin-top:2px}
+.row-price {grid-area:price;text-align:right;line-height:1.25;font-variant-numeric:tabular-nums}
+.row-price b {display:block;font-size:14px}.row-price small {font-size:12px}
+.row-holding {grid-area:held;display:flex;margin-left:3px;flex-wrap:wrap;align-items:baseline;gap:1px 8px;font-size:12px;color:var(--muted)}
+.row-holding b {color:var(--text);font-size:14px}
+.is-held .row-holding b {color:#a8f4e5}
+.row-holding small {font-size:11px;font-weight:700}
+.row-order-buttons {grid-area:controls;display:flex;gap:5px;justify-content:flex-end}
+.row-order-buttons button {min-width:44px;min-height:44px;padding:0;font-size:23px;line-height:1;font-weight:700}
+.row-order-buttons .row-buy {background:#4b232f;border-color:#a76268;color:#ffd2d4}
+.row-order-buttons .row-sell {background:#223c62;border-color:#5279ac;color:#d9ecff}
+.row-order-buttons button:disabled {opacity:.4}
 .ticket-heading { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:0 0 10px }
 .ticket-heading h2 { margin:0 0 5px }
 .ticket-heading select { max-width:100%; padding:5px 8px }

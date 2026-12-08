@@ -98,3 +98,36 @@ export const idlePosts=idleRows.map((rows,a)=>rows.map((line,i)=>{
  return {eventId:'idle-'+a+'-'+i,scene,title,body,responses:[reply]};
 }));
 
+
+const nlpColumns=[0,205,387,576,768,964,1152];
+const nlpRows=[0,198,384,571,768];
+// The forum sheet uses seven drawings along the top and eight below.
+const forumNlpRows=[
+  {columns:[0,171,345,518,683,851,1014,1152], order:[3,1,2,0,5,4], top:0, bottom:191},
+  {columns:[0,170,326,489,638,789,915,1029,1152], order:[3,1,2,4,6,5], top:191, bottom:384},
+];
+
+export function sceneFrame({file,cols,rows,index}){
+  const col=index%cols, row=Math.floor(index/cols);
+  if(file==='art/forum-nlp'){
+    const strip=forumNlpRows[row];
+    const i=strip.order[col];
+    return cropFrame(1152,384,strip.columns[i],strip.top,strip.columns[i+1],strip.bottom);
+  }
+  if(file==='art/nlp'){
+    return cropFrame(1152,768,nlpColumns[col],nlpRows[row],nlpColumns[col+1],nlpRows[row+1]);
+  }
+  const ratio=['feed','reactions'].includes(file)?2:1;
+  return cropFrame(cols*ratio,rows,col*ratio,row,(col+1)*ratio,row+1,ratio,.012);
+}
+
+function cropFrame(width,height,left,top,right,bottom,ratio=1,inset=3){
+  const cropWidth=Math.min(right-left,(bottom-top)*ratio)-inset*2*ratio;
+  const cropHeight=cropWidth/ratio;
+  const x=(left+right-cropWidth)/2, y=(top+bottom-cropHeight)/2;
+  return {
+    ratio,
+    size:`${width/cropWidth*100}% ${height/cropHeight*100}%`,
+    position:`${x/(width-cropWidth)*100}% ${y/(height-cropHeight)*100}%`,
+  };
+}

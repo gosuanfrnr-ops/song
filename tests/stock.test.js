@@ -5,7 +5,7 @@ import {createContext,runInContext} from 'node:vm';
 import worker,{GameRoom} from '../src/index.js';
 import * as market from '../public/stock/engine.js';
 import {editorial,neutralEditorial} from '../public/stock/editorial.js';
-import {sceneImage,idlePosts,instagramAvatar} from '../public/stock/feed-scenes.js';
+import {sceneImage,idlePosts,instagramAvatar,sceneFrame} from '../public/stock/feed-scenes.js';
 import {postReplies} from '../public/stock/replies.js';
 
 const {accounts,stocks,createMarket,changeTrust,emptyOrders,emptyActions,marketAction,marketView,playBots,marketReaction,totalRounds,priceMoveLimit}=market;
@@ -268,6 +268,10 @@ test('all stock and idle stories resolve to an image and their own discussion',(
     }
   }
   assert.equal(unique.size,372);
+  const forumScene=sceneFrame({file:'art/forum-nlp',cols:6,rows:2,index:11});
+  const crop=1152*100/parseFloat(forumScene.size);
+  const left=(1152-crop)*parseFloat(forumScene.position)/100;
+  assert.ok(left>789&&left+crop<915,'closed shop must stay inside the fifth panel of the lower row');
   const handles=['@차트언니','@언박싱민지','@호가랑립밤'];
   assert.equal(new Set(handles.map(handle=>instagramAvatar(handle).join('/'))).size,3);
   for(const handle of handles){
@@ -467,7 +471,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   const estimate={}, stage={};
   const app={addEventListener(event,handler){handlers[event]=handler},querySelector(selector){return ({'#price-plot':canvas,'#order-estimate':estimate,'#order-stage':stage})[selector]??null}};
   const profile={close(){this.open=false},showModal(){this.open=true},addEventListener(event,handler){this[event]=handler}};
-  const context=createContext({...market,postReplies,sceneImage,instagramAvatar,URL,getComputedStyle:()=>({color:'#9ecaff'}),createMarket:names=>createMarket(names,()=>.55),
+  const context=createContext({...market,postReplies,sceneImage,instagramAvatar,sceneFrame,URL,getComputedStyle:()=>({color:'#9ecaff'}),createMarket:names=>createMarket(names,()=>.55),
     location:new URL('https://game.test/stock/?mode=practice'),
     document:{querySelector:selector=>selector==='#market'?app:selector==='#feed-profile'?profile:null},localStorage:{getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)},
     FormData:class{constructor(fields){this.fields=fields}get(name){return this.fields[name]}},

@@ -33,6 +33,11 @@ async function js(expression){
 }
 async function ready(expression){for(let i=0;i<120;i++){if(await js(expression))return;await sleep(80)}throw Error(expression)}
 const click=selector=>js('document.querySelector('+JSON.stringify(selector)+').click()');
+async function tap(selector){
+ const center=await js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'center'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+ await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...center});
+ await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...center});
+}
 async function shot(label){
  const {data}=await send('Page.captureScreenshot',{format:'png'});
  await writeFile(path.join(evidence,label+'.png'),Buffer.from(data,'base64'));
@@ -49,7 +54,7 @@ try{
   await send('Emulation.setDeviceMetricsOverride',{width,height:width===1280?900:844,deviceScaleFactor:1,mobile:width<600});
   await send('Page.navigate',{url:base+'/stock/?mode=practice'});
   await ready("!!document.querySelector('form[data-form=practice]')");
-  await js("localStorage.clear(); window.confirm=()=>true; const form=document.querySelector('form[data-form=practice]'); form.elements.name.value='검수';form.elements.size.value='1';form.requestSubmit()");
+  await js("localStorage.clear(); window.confirm=()=>true; const form=document.querySelector('form[data-form=practice]'); form.elements.name.value='검수';form.elements.size.value='"+(width===390?4:1)+"';form.requestSubmit()");
   await ready("!!document.querySelector('.social-card')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth"),true,'width '+width);
   const columns=await js("getComputedStyle(document.querySelector('.social-grid')).gridTemplateColumns.split(' ').length");
@@ -68,6 +73,26 @@ try{
    await click('#feed-profile form button');
   }
   await js("document.querySelector('.social-card').scrollIntoView()");await shot('feed-'+width);
+  const sse='[data-quote-row="2"]';
+  const step=d=>sse+' [data-act=list-order][data-d="'+d+'"]';
+  const rowText=()=>js("document.querySelector("+JSON.stringify(sse)+").innerText");
+  assert.ok(await js("document.querySelector("+JSON.stringify(step(-1))+").disabled"));
+  await tap(step(1)); await tap(step(1));
+  assert.match(await rowText(),/담은 매수 2주/);
+  assert.match(await rowText(),/보유 0주/);
+  await tap(step(-1));
+  assert.match(await rowText(),/담은 매수 1주/);
+  await tap('[data-act=trade]');
+  assert.match(await rowText(),/보유 1주/);
+  assert.match(await js("document.querySelector('.holdings-strip').innerText"),/삼송전자 1주/);
+  await tap(step(-1));
+  assert.match(await rowText(),/담은 매도 1주/);
+  assert.ok(await js("document.querySelector("+JSON.stringify(step(-1))+").disabled"));
+  await tap(step(1));
+  assert.doesNotMatch(await rowText(),/담은 매도/);
+  assert.match(await rowText(),/보유 1주/);
+  await js("document.querySelector('#trade-desk').scrollIntoView()");await shot('list-'+width);
+  await tap(step(-1));await tap('[data-act=trade]');
   await click('[data-act=order-stock][data-i="2"]');
   await ready("document.querySelector('#order-quantity').offsetWidth>0");
   await click('#order-stage');await click('#order-cart [data-d="1"]');
@@ -92,6 +117,32 @@ try{
   assert.equal(await js("document.querySelectorAll('#feed-profile .profile-entry').length"),2);
   assert.ok(await js("document.querySelector('#feed-profile').open"));
   await click('#feed-profile form button');
+  if(width===390){
+    for(let round=2;round<=12;round++){
+      if(round%2===0){
+        const index=round%7;
+        const plus='[data-act=list-order][data-i="'+index+'"][data-d="1"]';
+        if(!(await js("document.querySelector("+JSON.stringify(plus)+").disabled"))){
+          await tap(plus);await tap('[data-act=trade]');
+        }
+      }
+      await tap('[data-act=endTrade]');await ready("!!document.querySelector('[data-act=influence]')");
+      if(round%2===0)await tap('[data-act=gesture][data-i="0"][data-j="0"]');
+      await tap('[data-act=influence]');
+      if([3,6,9].includes(round)){
+        await ready("!!document.querySelector('[data-act=next]')");
+        assert.equal(await js("!!document.querySelector('[data-act=readIntel]')"),false);
+        await tap('[data-act=next]');
+      }else{
+        await ready("!!document.querySelector('[data-act=readIntel]')");
+        await tap('[data-act=readIntel][data-source="chat"]');
+        await tap('[data-act=ackTip]');
+      }
+      await ready(round===12?"!!document.querySelector('.leaderboard')":
+        "document.querySelector('.session-bar')?.innerText.includes('R"+(round+1)+" /')");
+    }
+    await shot('completed-match');
+  }
   for(const kind of ['creator','recap']){
     await js(`(async()=>{const {createMarket}=await import('./engine.js');for(let i=0;i<150;i++){const g=createMarket(['검수']);if(g.broadcast.media.kind==='${kind}'){localStorage.setItem('signal-market-practice-v1',JSON.stringify(g));return}}throw Error('missing host')})()`);
     await send('Page.navigate',{url:base+'/stock/?mode=practice'});await ready("!!document.querySelector('[data-act=resume]')");await click('[data-act=resume]');
