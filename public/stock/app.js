@@ -94,16 +94,19 @@ function broadcast(){
   const {symbol,title,name,kind,format,cause,caption,trust}=view.broadcast;
   const local=symbol===null&&!cause;
   const news=kind==='news';
+  const outlet=news?(name==='CYC'?' outlet-cyc':' outlet-sgj'):'';
   const tile=presenterTiles.get(name)??(kind==='recap'?3:0);
   const label=cause?influenceTopic(cause.sign):local?'생활 소식':news?'속보':'방송 요약';
   const labelAttrs=cause?` class="influence-tag" data-trend="${cause.sign}"`:'';
-  return `<section class="market-broadcast media-${kind}" aria-labelledby="media-title">
+  return `<section class="market-broadcast media-${kind}${outlet}" aria-labelledby="media-title">
     ${news?'':`<div class="media-portrait" role="img" aria-label="${esc(name)} 진행자" style="--presenter-x:${tile%3*50}%;--presenter-y:${Math.floor(tile/3)*100}%"></div>`}
     <div class="broadcast-top"><strong id="media-title">${news?'':'<span class="video-service">유튜브 · 방송 스틸</span>'}${esc(name)}${news?' <i>LIVE</i>':''}</strong>
       <div class="broadcast-metrics"><span class="media-trust">${news?'✓ ':''}신뢰도 <b>${trust}%</b></span>
       ${kind==='creator'?'<div class="crowd" aria-hidden="true"><i>🙌</i><i>🙌</i><i>🙌</i></div>':''}</div>
     </div>
-    ${local?`<div class="broadcast-local off-topic-tile" aria-hidden="true" style="--idle-x:${title.includes('고라니')?200/3:100}%;--idle-y:100%"></div>`:''}
+    ${news?`<div class="news-visual" role="img" aria-label="${esc(name)} 뉴스 앵커와 스튜디오">
+      ${local?`<div class="broadcast-local off-topic-tile" aria-hidden="true" style="--idle-x:${title.includes('고라니')?200/3:100}%;--idle-y:100%"></div>`:''}
+    </div>`:''}
     <div class="broadcast-caption"><div><small${labelAttrs}>${label}</small><span>${esc(format)} · R${view.round}</span></div>
     <h2>${esc(title)}</h2>${caption?`<p>${esc(caption)}</p>`:''}</div>
   </section>`;

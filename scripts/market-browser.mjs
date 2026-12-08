@@ -100,6 +100,17 @@ try{
     assert.ok(Math.abs(ratio-16/9)<.02,'broadcast ratio '+ratio);
     await shot(kind+'-'+width);
   }
+  for(const [outlet,file] of [['SGJ','anchor.jpg'],['CYC','anchor-cyc.webp']]){
+    await js(`(async()=>{const {createMarket}=await import('./engine.js');const g=createMarket(['검수']);
+      g.broadcast={...g.broadcast,symbol:0,media:{name:'${outlet}',kind:'news'},title:'개장 시황 · 시범 보도'};
+      localStorage.setItem('signal-market-practice-v1',JSON.stringify(g))})()`);
+    await send('Page.navigate',{url:base+'/stock/?mode=practice'});await ready("!!document.querySelector('[data-act=resume]')");
+    await click('[data-act=resume]');await ready("!!document.querySelector('.news-visual')");
+    assert.match(await js("document.querySelector('#media-title').textContent"),new RegExp(outlet));
+    const url=await js("(async()=>{const url=getComputedStyle(document.querySelector('.news-visual')).backgroundImage.slice(5,-2);const im=new Image();im.src=url;await im.decode();return url;})()");
+    assert.ok(url.endsWith('/'+file),url);
+    await shot(outlet.toLowerCase()+'-'+width);
+  }
   console.log(width+'px passed');
  }
  console.log('Screenshots: '+evidence);
