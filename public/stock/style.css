@@ -453,12 +453,13 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
   .gesture-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
 
-.scene-photo,.zoom-photo {width:100%;display:block;aspect-ratio:var(--scene-ratio,1);border:0;border-radius:0;background-repeat:no-repeat;padding:0;overflow:hidden}
-.scene-photo {cursor:zoom-in}
+.scene-photo {width:100%;display:block;aspect-ratio:var(--scene-ratio,1);border:0;border-radius:0;background-repeat:no-repeat;padding:0;overflow:hidden}
 .visually-hidden {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.social-card {min-width:0}.social-card.green .scene-photo {width:calc(100% - 20px);margin:10px;border:1px solid #bacdb7}
-.social-card.orange .scene-photo {width:calc(100% - 24px);margin:12px;border:5px solid #fff7ee;box-shadow:0 1px 5px #69396344}
-.social-card.gallery .scene-photo,.social-card.ink .scene-photo {width:min(100%,300px);margin-inline:auto}
+.social-card {min-width:0}
+.scene-link {display:block;width:100%;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer}
+.social-card.green .scene-link {width:calc(100% - 20px);margin:10px;border:1px solid #bacdb7}
+.social-card.orange .scene-link {width:calc(100% - 24px);margin:12px;border:5px solid #fff7ee;box-shadow:0 1px 5px #69396344}
+.social-card.gallery .scene-link,.social-card.ink .scene-link {width:min(100%,300px);margin-inline:auto}
 .company-tag {display:inline-block;font-weight:bold;margin-right:.6em}
 .profile-entry {grid-template-columns:minmax(120px,42%) minmax(0,1fr)}
 .market-broadcast.media-creator,.market-broadcast.media-recap {display:flex;flex-direction:column;height:auto;min-height:0;background:#131a28;padding:0}
@@ -477,14 +478,38 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
  .trade-layout {display:block}.trade-desk .order-workspace {min-width:0}.trade-desk .stock-table th,.trade-desk .stock-table td{padding:5px 3px}
  .trade-desk .stock-table {width:100%;min-width:0}.detail-nav {position:sticky;top:0;background:#142234;padding:6px;z-index:2}
  .order-batch li {display:flex;gap:6px;align-items:center}
- .social-grid {grid-template-columns:1fr}.profile-entry{display:block}.profile-entry .scene-photo {max-width:min(100%,350px);margin:auto}
+ .social-grid {gap:8px}
+ .social-card .profile-link .account {
+   display:grid;grid-template-columns:24px minmax(0,1fr);grid-template-rows:auto auto;
+   gap:1px 6px;min-height:48px;padding:5px 7px
+ }
+ .social-card .account-avatar {grid-row:span 2;width:24px;height:24px}
+ .social-card .account > b:first-of-type {font-size:12px;line-height:1.2}
+ .social-card .account > span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+ .social-card .account .new-badge {grid-column:2}
+ .social-grid .social-card .scene-link {
+   display:grid;place-items:center;width:100%;margin:0;border:0;box-shadow:none;
+   aspect-ratio:1;background:var(--thumb1,#253447)
+ }
+ .social-grid .scene-photo {width:100%}
+ .social-card .social-body {padding:7px;min-width:0}
+ .social-card .social-body h3 {
+   font-size:14px;line-height:1.3;min-height:2.6em;overflow-wrap:anywhere;margin:2px 0 5px;
+   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
+ }
+ .social-card .company-tag {color:var(--channel);font-size:11px}
+ .social-card .post-caption {
+   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+   margin:0 0 5px;padding:0;border:0;background:none;line-height:1.4
+ }
+ .social-card.orange .post-caption {padding:0;border:0;background:none}
+ .social-card .legacy-account-story {display:none}
+ .social-card .profile-reactions {gap:3px;font-size:10px;opacity:1}
+ .social-card .profile-reactions span {white-space:nowrap}
+ .social-card .gesture-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .social-card .gesture-grid button {overflow-wrap:anywhere}
+ .profile-entry {display:block}
+ .profile-entry .scene-photo {max-width:min(100%,350px);margin:auto}
  .price-chart,.order-ticket {min-width:0}.order-batch button{min-height:44px}
 }
-.post-detail .detail-photo {width:min(100%,460px);margin:0 auto;cursor:default}
-.post-detail-copy {padding:0 16px 16px}
-.post-detail-copy h2 {margin-bottom:6px}
-.post-detail-copy .empty-comments {color:var(--profile-muted);font-size:.9rem}
-.post-detail .profile-header {position:sticky;top:0;z-index:1}
-.post-detail .profile-header button {min-height:44px}
-.scene-photo {cursor:pointer}
 .intel-panel .intel-readout {margin-block:10px}

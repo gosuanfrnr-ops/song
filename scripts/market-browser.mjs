@@ -52,15 +52,20 @@ try{
   await js("localStorage.clear(); window.confirm=()=>true; const form=document.querySelector('form[data-form=practice]'); form.elements.name.value='검수';form.elements.size.value='1';form.requestSubmit()");
   await ready("!!document.querySelector('.social-card')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth"),true,'width '+width);
+  const columns=await js("getComputedStyle(document.querySelector('.social-grid')).gridTemplateColumns.split(' ').length");
+  assert.equal(columns,width<600?2:3);
   for(const name of ['pink','green','orange']){
-   const selector='.social-card.'+name+' .scene-photo';
-   const meta=await js(`(async()=>{const el=document.querySelector('${selector}');const u=getComputedStyle(el).backgroundImage.slice(5,-2);const im=new Image();im.src=u;await im.decode();return [el.clientWidth,el.clientHeight,im.naturalWidth]})()`);
-   assert.ok(meta.every(n=>n>100),name+meta);
-   const cardText=await js(`document.querySelector('${selector}').closest('article').querySelector('h3').textContent`);
-   await click(selector);assert.ok(await js("document.querySelector('#post-detail').open"));
-   assert.equal(await js("document.querySelector('#post-detail-title').textContent"),cardText);
-   assert.match(await js("document.querySelector('#post-detail').innerText"),/아직 댓글이 없습니다/);
-   await click('#post-detail button');
+   const selector='.social-card.'+name;
+   const meta=await js(`(async()=>{const el=document.querySelector('${selector} .scene-photo');const u=getComputedStyle(el).backgroundImage.slice(5,-2);const im=new Image();im.src=u;await im.decode();return [el.clientWidth,el.clientHeight,im.naturalWidth]})()`);
+   assert.ok(meta[0]>120&&meta[1]>=70&&meta[2]>100,name+meta);
+   await click(selector+' .scene-link');
+   const profileTitle=await js("document.querySelector('#feed-profile-title').textContent");
+   assert.ok(await js("document.querySelector('#feed-profile').open"));
+   assert.match(await js("document.querySelector('#feed-profile').innerText"),/R1/);
+   await click('#feed-profile form button');
+   await click(selector+' .profile-link');
+   assert.equal(await js("document.querySelector('#feed-profile-title').textContent"),profileTitle);
+   await click('#feed-profile form button');
   }
   await js("document.querySelector('.social-card').scrollIntoView()");await shot('feed-'+width);
   await click('[data-act=order-stock][data-i="2"]');
@@ -84,11 +89,7 @@ try{
   assert.ok(await js("!document.querySelector('.social-grid')"));await shot('tip-'+width);
   await click('[data-act=ackTip]');await ready("document.querySelector('.session-bar').innerText.includes('R2')");
   await click('[data-profile="0"]');
-  const archived='#feed-profile [data-post-account="0"][data-post-round="1"]';
-  const archivedTitle=await js(`document.querySelector('${archived}').closest('article').querySelector('h3').textContent`);
-  await click(archived);
-  assert.equal(await js("document.querySelector('#post-detail-title').textContent"),archivedTitle);
-  await click('#post-detail button');
+  assert.equal(await js("document.querySelectorAll('#feed-profile .profile-entry').length"),2);
   assert.ok(await js("document.querySelector('#feed-profile').open"));
   await click('#feed-profile form button');
   for(const kind of ['creator','recap']){

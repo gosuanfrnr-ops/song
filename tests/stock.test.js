@@ -477,7 +477,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await handlers.submit({target:{dataset:{form:'practice'},name:'나',size:'4'},preventDefault(){}});
   assert.match(app.innerHTML,/SGJ/);
   const thumbnail=post=>runInContext(`postThumbnail(${JSON.stringify({account:0,...post})})`,context);
-  assert.match(thumbnail({symbol:0,scene:'0'}),/data-post-account.*art\/ndv/);
+  assert.match(thumbnail({symbol:0,scene:'0'}),/data-profile="0"[\s\S]*art\/ndv/);
   assert.match(thumbnail({symbol:null,scene:'n1'}),/neutral\.jpg/);
   const sections=['class="market-broadcast','class="social-section"','id="trade-desk"','id="stock-chart"'];
   const positions=sections.map(section=>app.innerHTML.indexOf(section));

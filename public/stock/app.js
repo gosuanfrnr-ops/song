@@ -1,13 +1,12 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound, intelSources,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=market-followup';
-import {sceneImage,instagramAvatar} from './feed-scenes.js?v=market-followup';
-import {postReplies} from './replies.js?v=market-followup';
+} from './engine.js?v=mobile-feed-grid';
+import {sceneImage,instagramAvatar} from './feed-scenes.js?v=mobile-feed-grid';
+import {postReplies} from './replies.js?v=mobile-feed-grid';
 
 const app=document.querySelector('#market');
 const profile=document.querySelector('#feed-profile');
-const postDetail=document.querySelector('#post-detail');
 const url=new URL(location.href);
 const code=(url.searchParams.get('room')||'').toUpperCase();
 const online=url.searchParams.get('mode')==='online'||Boolean(code);
@@ -125,33 +124,14 @@ function avatarStyle(account){
   return account===0?` style="${spriteStyle(...instagramAvatar(owner(account)))}"`:'';
 }
 
-function postThumbnail(post,round=view?.round,detail=false){
-  const {file,cols,rows,index,alt}=sceneImage(post,view?owner(post.account):undefined);
+function postThumbnail(post,interactive=true){
+  const account=post.account;
+  const {file,cols,rows,index,alt}=sceneImage(post,view?owner(account):undefined);
   const style=`--scene-ratio:${['feed','reactions'].includes(file)?2:1};${spriteStyle(file,cols,rows,index)}`;
-  if(detail)return `<div class="scene-photo detail-photo" role="img" aria-label="${esc(alt)}" style="${style}"></div>`;
-  return `<button type="button" class="scene-photo" data-post-account="${post.account}" data-post-round="${round}" aria-haspopup="dialog" aria-label="${esc(alt)} · 게시물 보기" style="${style}"></button>`;
-}
-
-function openPostDetail(target){
-  const trigger=target.closest?.('[data-post-account][data-post-round]');
-  if(!postDetail||trigger?.dataset?.postRound===undefined)return false;
-  const round=Number(trigger.dataset.postRound), account=Number(trigger.dataset.postAccount);
-  const report=view.history.find(row=>row.round===round);
-  const post=(report?.posts??(round===view.round?view.posts:[])).find(row=>row.account===account);
-  if(!post||post.deleted)return false;
-  const info=accounts[account];
-  postDetail.className='feed-profile post-detail '+info.color;
-  postDetail.innerHTML=`<div class="profile-header"><strong>${info.platform} · R${round}</strong>
-    <form method="dialog"><button autofocus>게시물 닫기</button></form></div>
-    <div class="profile-hero"><i class="profile-symbol account-avatar" aria-hidden="true"${avatarStyle(account)}></i><b>${esc(owner(account))}</b></div>
-    ${postThumbnail(post,round,true)}
-    <div class="post-detail-copy"><h2 id="post-detail-title">${esc(post.title??post.voice)}</h2><p>${esc(post.caption)}</p>
-      ${reactionSummary(post.reactions,post.comments?.length)}
-      ${commentThread(post,round)||'<p class="empty-comments">아직 댓글이 없습니다.</p>'}</div>`;
-  if(!postDetail.open)postDetail.showModal();
-  postDetail.scrollTop=0;
-  markComments(postDetail,{clearVisible:false});
-  return true;
+  const photo=`<span class="scene-photo" role="img" aria-label="${esc(alt)}" style="${style}"></span>`;
+  if(!interactive)return photo;
+  return `<button type="button" class="scene-link" data-profile="${account}" aria-haspopup="dialog"
+    aria-label="${esc(owner(account))} 게시물 보기">${photo}</button>`;
 }
 
 function influenceBrief(){
@@ -191,7 +171,7 @@ function profileEntry(post, round, expanded=false){
     <div class="profile-copy"><small>R${round} · 계정 소식</small><h3>${esc(title)}</h3><p>${esc(post.caption)}</p>${reactionSummary()}</div>
   </article>`;
   return `<article class="profile-entry ${chest.color}">
-    ${postThumbnail(post,round)}
+    ${postThumbnail(post,false)}
     <div class="profile-copy"><small>R${round} · ${post.accountTrend?influenceTopic(post.accountTrend):stock?.name||'잡담'}</small>
     ${newComments(post).length?'<b class="new-badge" data-post-new>NEW 댓글</b>':''}<h3>${esc(title)}</h3>
     ${reactionSummary(post.reactions,post.comments?.length)}
@@ -200,13 +180,13 @@ function profileEntry(post, round, expanded=false){
     </div></article>`;
 }
 
-function markComments(container,{clearVisible=true}={}){
+function markComments(container){
   const entries=container?.querySelectorAll?.('[data-new-id]');
   if(!entries?.length)return;
   for(const entry of entries)seenComments.add(entry.dataset.newId);
   save(commentKey,JSON.stringify([...seenComments]));
   container.closest('.profile-entry')?.querySelector('[data-post-new]')?.remove();
-  if(clearVisible)for(const entry of entries)entry.querySelector?.('[data-comment-new]')?.remove();
+  for(const entry of entries)entry.querySelector?.('[data-comment-new]')?.remove();
   const touched=new Set(Array.from(entries,entry=>entry.dataset.newId));
   for(const item of profile?.querySelectorAll?.('[data-new-id]')??[]){
     if(!touched.has(item.dataset.newId))continue;
@@ -263,8 +243,8 @@ function social(){
       const hasNew=view.history.some(row=>row.posts?.some(old=>old.account===post.account&&!old.deleted&&newComments(old).length));
       if(post.deleted)return '<article class="social-card"><p>삭제된 게시글입니다.</p></article>';
       return `<article class="social-card ${info.color}">
-        <button type="button" data-profile="${i}" class="profile-link" aria-haspopup="dialog" aria-label="${info.platform} ${esc(owner(i))} 지난 글 보기">
-          <span class="account"><i class="account-avatar" aria-hidden="true"${avatarStyle(post.account)}></i><b>${info.platform}</b><span>${esc(owner(i))} ↗</span>${hasNew?`<b class="new-badge" data-account-unread="${post.account}">NEW 댓글</b>`:''}</span>
+        <button type="button" data-profile="${post.account}" class="profile-link" aria-haspopup="dialog" aria-label="${info.platform} ${esc(owner(post.account))} 지난 글 보기">
+          <span class="account"><i class="account-avatar" aria-hidden="true"${avatarStyle(post.account)}></i><b>${info.platform}</b><span>${esc(owner(post.account))} ↗</span>${hasNew?`<b class="new-badge" data-account-unread="${post.account}">NEW 댓글</b>`:''}</span>
         </button>
         ${postThumbnail(post)}
         <div class="social-body">${stocks[post.symbol]?`<small class="company-tag">${stocks[post.symbol].name}</small>`:''}${post.accountTrend?`<small class="influence-tag" data-trend="${post.accountTrend}">${influenceTopic(post.accountTrend)}</small>`:
@@ -616,7 +596,6 @@ function useView(next){
   view=next;
   render();
   if(openIntel&&profile?.open)profile.close();
-  if(openIntel&&postDetail?.open)postDetail.close();
   if(openIntel)app.querySelector('#anonymous-tips')?.scrollIntoView({block:'start'});
   if(openResult)app.querySelector('.influence-brief')?.scrollIntoView({block:'start'});
 }
@@ -722,7 +701,6 @@ app.addEventListener('input',event=>{
 });
 
 app.addEventListener('click',async event=>{
-  if(openPostDetail(event.target))return;
   if(event.target.id==='price-plot'){
     const box=event.target.getBoundingClientRect();
     const {points,x}=chartData();
@@ -806,7 +784,6 @@ app.addEventListener('click',async event=>{
 });
 
 profile?.addEventListener('click',event=>{
-  if(openPostDetail(event.target))return;
   const accountLink=event.target.closest('[data-profile]');
   if(accountLink)showProfile(Number(accountLink.dataset.profile));
 });
