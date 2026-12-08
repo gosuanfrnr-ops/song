@@ -93,8 +93,11 @@ try{
   assert.match(await rowText(),/보유 1주/);
   await js("document.querySelector('#trade-desk').scrollIntoView()");await shot('list-'+width);
   await tap(step(-1));await tap('[data-act=trade]');
-  await click('[data-act=order-stock][data-i="2"]');
+  assert.doesNotMatch(await js("document.querySelector('.session-bar').innerText"),/차트/);
+  await tap('[data-act=order-stock][data-i="2"]');
   await ready("document.querySelector('#order-quantity').offsetWidth>0");
+  assert.match(await js("document.querySelector('.chart-headline').innerText"),/삼송전자/);
+  assert.ok(await js("document.querySelector('#stock-chart').getBoundingClientRect().top<150"));
   await click('#order-stage');await click('#order-cart [data-d="1"]');
   assert.ok(await js("document.querySelector('.ticket-balances').innerText.includes('매수 2주')"));
   assert.ok(await js("document.querySelector('#order-cart').innerText.includes('210,000')"));
@@ -105,12 +108,21 @@ try{
   await click('[data-act=trade]');
   await js("document.querySelector('#stock-chart').scrollIntoView()");await shot('detail-'+width);
   assert.ok(await js("document.documentElement.scrollWidth<=innerWidth"));
-  await click('[data-act=endTrade]');await ready("!!document.querySelector('[data-act=influence]')");
+  await tap('[data-act=endTrade]');await ready("!!document.querySelector('[data-act=influence]')");
+  assert.equal(await js("scrollY"),0,'action turn should open at the top');
   await click('[data-act=influence]');await ready("document.querySelectorAll('[data-act=readIntel]').length===3");
   assert.ok(await js("!document.querySelector('[data-act=ackTip]')"));
+  for(const id of ['paper','chat','forum']){
+    const found=await js(`(async()=>{const el=document.querySelector('[data-source="${id}"] .intel-channel-art');const url=getComputedStyle(el).backgroundImage.slice(5,-2);const im=new Image();im.src=url;await im.decode();return url;})()`);
+    assert.ok(found.endsWith('/intel-'+id+'.webp'));
+  }
+  await shot('sources-'+width);
   const source=width===360?'paper':width===390?'chat':'forum';
   await click('[data-act=readIntel][data-source="'+source+'"]');
-  assert.ok(await js("!!document.querySelector('.intel-"+source+"')"));
+  assert.ok(await js("!!document.querySelector('article.intel-"+source+"')"));
+  if(source==='chat')assert.ok(await js("!!document.querySelector('.chat-avatar')&&!!document.querySelector('.chat-outgoing')"));
+  if(source==='forum')assert.ok(await js("!!document.querySelector('.forum-thread-head')"));
+  if(source==='paper')assert.ok(await js("!!document.querySelector('ul[aria-label=\"신문 기사\"] h4')"));
   assert.ok(await js("!document.querySelector('.social-grid')"));await shot('tip-'+width);
   await click('[data-act=ackTip]');await ready("document.querySelector('.session-bar').innerText.includes('R2')");
   await click('[data-profile="0"]');

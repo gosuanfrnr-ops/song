@@ -345,8 +345,8 @@ function stockOrderList(changes){
   return `<ul class="stock-orders" aria-label="종목 시세와 빠른 주문">${stocks.map(({name,symbol},i)=>{
     const held=view.own.shares[i], staged=orders[i], change=changes[i];
     return `<li class="stock-order-row${held?' is-held':''}" data-quote-row="${i}">
-      ${button('order-stock',`<b>${name}</b><small>${symbol} <span aria-hidden="true">›</span></small>`,
-        `data-i="${i}" aria-pressed="${i===chartStock}"`,'quote-stock')}
+      ${button('order-stock',`<b>${name}</b><small>${symbol} <span class="row-chart-label" aria-hidden="true">차트 ›</span></small>`,
+        `data-i="${i}" aria-label="${name} 차트 보기" aria-pressed="${i===chartStock}"`,'quote-stock')}
       <div class="row-price"><b>${money(view.prices[i])}원</b>
         <small class="${color(change)}">${change===undefined?'기준가':signed(change)+'%'}</small></div>
       <div class="row-holding"><span>보유 <b>${money(held)}주</b></span>
@@ -380,7 +380,7 @@ function tradeDesk(chart){
     ${holdingsStrip()}
     <p class="quick-order-note">− 매도 방향 · + 매수 방향 <span>확정 후 체결</span></p>
     ${stockOrderList(changes)}</div>
-    <div class="order-workspace"><div class="detail-nav">${button('order-list','‹ 종목 목록')}<a href="#order-cart">장바구니 (${queued.length})</a></div>${marketChart(chart)}<form class="order-ticket ${orderSide}" data-form="order-entry"><header class="ticket-heading"><div><h2 id="order-title">주식 주문</h2>
+    <div class="order-workspace"><div class="detail-nav">${button('order-list','‹ 종목 목록')}<a href="#order-title">주문 ↓</a><a href="#order-cart">장바구니 (${queued.length})</a></div>${marketChart(chart)}<form class="order-ticket ${orderSide}" data-form="order-entry"><header class="ticket-heading"><div><h2 id="order-title">주식 주문</h2>
       <select id="order-stock" aria-label="주문 종목">${stocks.map((item,i)=>
         `<option value="${i}"${i===chartStock?' selected':''}>${item.name} · ${item.symbol}</option>`).join('')}</select></div>
       <div class="ticket-price"><small>현재가</small><strong class="${color(changes[chartStock])}">${money(price)}원</strong></div></header>
@@ -450,7 +450,7 @@ function marketChart({points,min,max,x,change,difference,price,high,low,selected
   const hasBasis=shares>0&&basis!=null;
   const profit=hasBasis?Math.round(shares*price-basis):0;
   const profitRate=hasBasis?Number(((shares*price/basis-1)*100).toFixed(1)):0;
-  return `<section class="price-chart" id="stock-chart"><div class="section-title"><h2>주가 차트</h2>
+  return `<section class="price-chart" id="stock-chart"><div class="section-title"><h2 id="chart-heading" tabindex="-1">주가 차트</h2>
     <label for="chart-stock" class="chart-picker"><span>종목</span><select id="chart-stock">${stocks.map((stock,i)=>
       `<option value="${i}"${i===chartStock?' selected':''}>${stock.name} · ${stock.symbol}</option>`).join('')}</select></label></div>
     <div class="chart-headline"><span>${stock.name} <small>${stock.symbol}</small></span>
@@ -520,7 +520,8 @@ function marketTable(chart){
     <table class="stock-table"><thead><tr><th scope="col">종목</th><th scope="col">가격 / 등락</th><th scope="col">보유</th></tr></thead>
     <tbody>${stocks.map((stock,i)=>{
       const change=previous?.changes[i];
-      return `<tr><th scope="row"><b>${stock.name}</b><small>${stock.symbol} · ${stock.industry}</small></th>
+      return `<tr data-quote-row="${i}"><th scope="row">${button('order-stock',`<b>${stock.name}</b><small>${stock.symbol} · 차트 ›</small>`,
+        `data-i="${i}" aria-label="${stock.name} 차트 보기"`,'quote-stock')}</th>
       <td><b>${money(view.prices[i])}원</b><small class="${color(change)}">${change===undefined?'기준가':signed(change)+'%'}</small></td>
       <td>${own.shares[i]}주</td>
       </tr>`;
@@ -570,17 +571,54 @@ function chatTip(tip){
   return ending?tip.slice(0,-ending.length)+chatEndings[ending]:tip.replace(/입니다\.$/u,'이래.');
 }
 
+const intelPresentation={
+  paper:{title:'오늘의 시장신문',subtitle:'온라인 여론면 · 장 마감판'},
+  chat:{title:'장 끝나고 수다방',subtitle:'단체 채팅 · 4명'},
+  forum:{title:'개미게시판',subtitle:'종목 토론 / 자유게시판'},
+};
+const chatOpeners=[
+  ['오늘 장 끝났냐? 다들 살아있어?','ㅇㅇ 나 아직 보고 있어. 무슨 얘기인데?'],
+  ['잠깐만, 우리 낮에 했던 얘기 있잖아','그 계정들 얘기? 나도 궁금했어.'],
+  ['야 아까 수다 떨다 끊긴 얘기 들을래?','ㅇㅇ 폰 보고 있어.'],
+  ['저녁 먹다 생각났는데 이거 기억해 둬','무슨 일이길래 밥 먹다가 ㅋㅋ'],
+  ['다들 지금 톡 돼? 장 닫히니까 얘기가 좀 나오네','난 지금 봄. 뭐 나왔어?'],
+  ['내일 장 열리기 전에 이거만 던져 놓을게','오 읽고 갈게.'],
+];
+const chatClosers=['오케이. 다음에 피드 뜨면 다시 보자.','ㅇㅋ 일단 메모해 둠.','나도 내일 볼 때 같이 확인해 봐야지.',
+  '다들 캡처 올리는 이유가 있었네. 일단 기억해 둔다.','들었어. 담에 그 계정 글 뜨면 유심히 볼게.','오 고마워. 장 열리면 또 얘기하자.'];
+const chatPeople=[{name:'민서',initial:'민',color:'peach'},{name:'재민',initial:'재',color:'blue'},{name:'하루',initial:'하',color:'mint'}];
+const forumNames=['장끝눈팅','개미유동','호가수집','마감손','차트켠지삼일','댓글읽는중'];
+
+function tipTopic(tip){
+  if(/지난 정산|변화|격차가 .*졌/.test(tip))return {paper:'지난 마감과 달라진 점',forum:'지난 라운드랑 비교해 봄'};
+  if(/%p/.test(tip))return {paper:'계정 간 신뢰도 격차',forum:'두 계정 차이 이 정도래'};
+  if(/상위|하위|순위/.test(tip))return {paper:'SNS 신뢰도 순위',forum:'절반 기준으로 보면 이렇다'};
+  if(/평균/.test(tip))return {paper:'계정 신뢰도 평균',forum:'평균 놓고 비교해 봤다'};
+  if(/범위|\d+~\d+%/.test(tip))return {paper:'신뢰도 구간',forum:'여기 신뢰도 구간 떴음'};
+  return {paper:'계정 신뢰도 비교',forum:'둘 중에 뭐가 더 믿을 만하냐면'};
+}
+
 function intelReadout({source,tips},round){
-  const items=render=>`<ul>${tips.map(render).join('')}</ul>`;
+  const {title,subtitle}=intelPresentation[source]??intelPresentation.paper;
   if(source==='chat'){
-    const names=['재민','하루','민서'];
-    return `<div class="intel-readout intel-chat"><header><b>장 끝나고 수다방</b><small>R${round} 단체 채팅</small></header>
-      <ul><li><small>민서</small><span>야 방금 들은 얘기 있는데ㅋㅋ</span></li>${tips.map((tip,i)=>`<li><small>${names[i]}</small><span>${highlightTip(chatTip(tip))}</span></li>`).join('')}</ul></div>`;
+    const [opening,answer]=chatOpeners[(round-1)%chatOpeners.length];
+    const bubble=(person,words)=>`<li class="chat-incoming"><i class="chat-avatar ${person.color}" aria-hidden="true">${person.initial}</i>
+      <div><small>${person.name}</small><span class="chat-bubble">${words}</span></div></li>`;
+    const mine=words=>`<li class="chat-outgoing"><small>나</small><span class="chat-bubble">${esc(words)}</span></li>`;
+    return `<article class="intel-readout intel-chat"><header><div><h3>${title}</h3><small>${subtitle}</small></div></header>
+      <div class="intel-channel-art" aria-hidden="true"></div>
+      <p class="chat-divider">라운드 ${round} 장 마감</p><ul>
+      ${bubble(chatPeople[round%3],esc(opening))}${mine(answer)}
+      ${tips.map((tip,i)=>bubble(chatPeople[(round+i+1)%3],highlightTip(chatTip(tip)))).join('')}
+      ${mine(chatClosers[(round-1)%chatClosers.length])}</ul></article>`;
   }
-  if(source==='forum')return `<div class="intel-readout intel-forum"><header><b>개미게시판</b><small>R${round} 정보글</small></header>
-    ${items((tip,i)=>`<li><small>ㅇㅇ · 글 ${i+1}</small><span>${highlightTip(tip)}</span></li>`)}</div>`;
-  return `<div class="intel-readout intel-paper"><header><b>오늘의 시장신문</b><small>R${round} 온라인 여론면</small></header>
-    ${items(tip=>`<li>${highlightTip(tip)}</li>`)}</div>`;
+  if(source==='forum')return `<article class="intel-readout intel-forum"><header><div><h3>${title}</h3><small>${subtitle}</small></div><span>R${round}</span></header>
+    <div class="intel-channel-art" aria-hidden="true"></div>
+    <ul aria-label="게시판 글">${tips.map((tip,i)=>`<li><div class="forum-thread-head"><b>정보</b><h4>${tipTopic(tip).forum}</h4></div>
+      <small>${forumNames[(round+i)%forumNames.length]} · R${round}</small><p>${highlightTip(tip)}</p></li>`).join('')}</ul></article>`;
+  return `<article class="intel-readout intel-paper"><header><div><h3>${title}</h3><small>${subtitle}</small></div><span>제 ${round}호</span></header>
+    <div class="intel-channel-art" aria-hidden="true"></div>
+    <ul aria-label="신문 기사">${tips.map(tip=>`<li><h4>${tipTopic(tip).paper}</h4><p>${highlightTip(tip)}</p></li>`).join('')}</ul></article>`;
 }
 
 function tipsPanel(){
@@ -589,9 +627,12 @@ function tipsPanel(){
   const past=view.history.filter(report=>report.intel?.tips?.length||report.tips?.length)
     .filter(report=>!current||report.round<view.round);
   if(!current&&!past.length)return '';
-  const choice=`<div class="intel-choices">${intelSources.map(({id,label,icon})=>button('readIntel',
-    `<span aria-hidden="true">${icon}</span>${label}`,`data-source="${id}"`,id)).join('')}</div>`;
-  return `<section class="market-panel intel-panel" id="anonymous-tips">${current?`<header><small>TURN 04 · R${view.round} / ${view.total}</small><h2>정보 확인</h2></header>
+  const choice=`<div class="intel-choices">${intelSources.map(({id,label})=>button('readIntel',
+    `<span class="intel-channel-art" aria-hidden="true"></span><span class="intel-choice-label"><b>${label}</b><span aria-hidden="true">›</span></span>`,
+    `data-source="${id}"`,`intel-${id}`)).join('')}</div>`;
+  return `<section class="market-panel intel-panel" id="anonymous-tips">${current?`<header class="intel-heading">
+    <small>TURN 04 · R${view.round} / ${view.total}</small><h2>정보 확인</h2>
+    ${!intel?.source&&!view.players[view.own.i].ready?`<p>한 곳을 골라 단서 ${intel?.limit??1}개를 확인하세요.</p>`:''}</header>
     ${intel?.source?intelReadout(intel,view.round):view.players[view.own.i].ready?'':choice}
     ${view.players[view.own.i].ready?'<p class="intel-wait" role="status">다른 참가자의 확인을 기다리는 중</p>':
       intel?.source?button('ackTip','확인 완료','','primary'):''}`:''}
@@ -612,7 +653,7 @@ function render(){
   const quantityFocused=document.activeElement?.id==='order-quantity';
   const chart=chartData();
   const settled=view.history.at(-1)?.round===view.round?view.history.at(-1):null;
-  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span>${view.phase==='trade'?'<a href="#trade-desk">주문 ↓</a>':''}${canTrade()?button('open-chart','주가 차트 ↓','','chart-jump'):'<a href="#stock-chart">주가 차트 ↓</a>'}${view.intel||view.phase==='tip'?'<a href="#anonymous-tips">정보 ↓</a>':''}</div>
+  app.innerHTML=`<div class="session-bar"><div><b>R${view.round} / ${view.total}</b><span>${steps[view.phase]}</span>${view.phase==='trade'?'<a href="#trade-desk">주문 ↓</a>':''}${view.intel||view.phase==='tip'?'<a href="#anonymous-tips">정보 ↓</a>':''}</div>
     <div><span>현금 <b>${money(view.own.cash)}원</b></span><span>총 자산 <b>${money(view.own.worth)}원</b></span></div>
   </div>${view.phase==='result'?influenceBrief()+results():''}${broadcast()}${social()}${tradeDesk(chart)}${marketTable(chart)}${tipsPanel()}${view.phase==='result'?'':results()}${replaySummary(settled)}${view.phase==='result'?'':influenceBrief()}${watchBoard()}${history()}${primer()}${status}`;
   drawPriceChart(chart);
@@ -623,13 +664,15 @@ function useView(next){
   if(online&&next.revision<revision)return;
   revision=next.revision||0;
   const stage=next.round+':'+next.phase;
-  const openIntel=next.phase==='tip'&&stage!==phaseKey;
+  const openIntel=next.phase==='tip'&&(stage!==phaseKey||next.intel?.source!==view?.intel?.source);
+  const openAction=next.phase==='action'&&stage!==phaseKey;
   const openResult=next.phase==='result'&&stage!==phaseKey;
   if(stage!==phaseKey){detailOpen=false;orders=emptyOrders();actions=emptyActions();orderSide='buy';orderQuantity='1';phaseKey=stage}
   else if(next.phase==='trade'&&next.own.tradeRevision!==view?.own.tradeRevision){orders=emptyOrders();orderQuantity='1';}
   view=next;
   render();
-  if(openIntel&&profile?.open)profile.close();
+  if((openAction||openIntel)&&profile?.open)profile.close();
+  if(openAction)globalThis.scrollTo?.({top:0,left:0,behavior:'instant'});
   if(openIntel)app.querySelector('#anonymous-tips')?.scrollIntoView({block:'start'});
   if(openResult)app.querySelector('.influence-brief')?.scrollIntoView({block:'start'});
 }
@@ -758,14 +801,16 @@ app.addEventListener('click',async event=>{
       const input=app.querySelector('#market-invite');
       input.select();await navigator.clipboard.writeText(input.value);error='초대 링크를 복사했습니다.';render();
     }else if(act==='order-stock'){
-      if(!canTrade()||!stocks[i])return;
-      detailOpen=true;selectOrderStock(i);
+      if(!stocks[i])return;
+      detailOpen=canTrade();selectOrderStock(i);
       render();
-      const select=app.querySelector('#order-stock');
-      select?.focus({preventScroll:true});
-      app.querySelector('.detail-nav')?.scrollIntoView({block:'start'});
-    }else if(act==='open-chart'){detailOpen=true;render();app.querySelector('#stock-chart')?.scrollIntoView({block:'start'});
-    }else if(act==='order-list'){detailOpen=false;render();app.querySelector('#trade-desk')?.scrollIntoView({block:'start'});
+      app.querySelector('#chart-heading')?.focus({preventScroll:true});
+      app.querySelector('#stock-chart')?.scrollIntoView({block:'start'});
+    }else if(act==='order-list'){
+      detailOpen=false;render();
+      const row=app.querySelector(`[data-quote-row="${chartStock}"]`);
+      row?.scrollIntoView({block:'center'});
+      row?.querySelector('.quote-stock')?.focus({preventScroll:true});
     }else if(act==='chart-period'){recentChart=button.dataset.size==='5';chartRound=null;render();
     }else if(act==='list-order'||act==='cart-step'){
       if(!canTrade())return;
