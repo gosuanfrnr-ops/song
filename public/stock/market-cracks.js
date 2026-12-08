@@ -1,4 +1,4 @@
-﻿const resetGreetings=[
+const resetGreetings=[
   ['반가워요, 오늘부터 다시 천천히 올려요','오늘은 창가에 앉아 쉬었어요. 오랜만에 인사 남깁니다.','요즘은 짧게 일상을 남기려고 해요.'],
   ['오랜만입니다, 이웃 여러분','오늘 처음으로 따뜻한 차를 내려 봤습니다. 산책 기록부터 올려 보겠습니다.','이웃님들, 오늘 기록도 들러 주셔서 감사해요.'],
   ['안녕하세요. 오랜만에 글을 씁니다.','오랜만에 접속해 봤습니다. 다들 잘 지내셨나요?','오늘 기록은 여기까지입니다.'],
@@ -16,9 +16,6 @@ const apologies=[
   ['지난 글 관련해서 사과함','댓글에 나온 얘기 다시 확인했고 변명 안 하겠음. 당분간 글 쉰다.'],
 ];
 
-const upperComments=['여기 원래 주인이랑 말투가 다른데?','갑자기 인사를 왜 해ㅋㅋ','잘 나가더니 계정 넘겼나 보네.','계정 주인 바뀐 느낌인데 나만 그래?'];
-const lowerComments=['이제라도 지난 글 얘기하네.','정리하고 돌아오면 그때 판단할게요.','무슨 일인지 아는 사람? 댓글 계속 보고 있었음.'];
-const speaker=['알림켜둔팔로워','기록하는곰','다시온눈팅러','지난글봤음'];
 
 function resetStats(total,rng){
   const influence=1+Math.floor(rng()*(total-1));
@@ -52,11 +49,8 @@ export function runCracks(game,stocks,shuffled,rng){
     game.trustMomentum[account]=0;
     if(upper)game.accountEditions[account]++;
     const [title,text]=upper?resetGreetings[account]:apologies[account];
-    const comments=shuffled(upper?upperComments:lowerComments,rng).slice(0,3);
-    if(removed.length)comments.push('전에 올렸던 글도 몇 개 없어졌네.');
     crackPosts[account]={account,symbol:null,direction:0,impact:0,artVariant:upper?1:2,title,voice:title,scene:['e6','h1','n2','h3','m6','m5'][account],eventId:'crack-'+kind+'-'+account,
-      caption:upper?text:`${subject} 건으로 글을 남깁니다. ${text}`,
-      comments:comments.map((text,i)=>({id:`crack-${game.round}-${account}-${i}`,round:game.round,name:speaker[i],text})),
+      caption:upper?`${text}${removed.length?' 사진첩은 몇 편 정리했어요.':''} 앞으로 올라오는 글은 말투가 조금 다를 수도 있어요.`:`${subject} 건으로 글을 남깁니다. ${text}`,
     };
   }
   game.pendingCracks={};

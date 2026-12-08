@@ -56,7 +56,11 @@ try{
    const selector='.social-card.'+name+' .scene-photo';
    const meta=await js(`(async()=>{const el=document.querySelector('${selector}');const u=getComputedStyle(el).backgroundImage.slice(5,-2);const im=new Image();im.src=u;await im.decode();return [el.clientWidth,el.clientHeight,im.naturalWidth]})()`);
    assert.ok(meta.every(n=>n>100),name+meta);
-   await click(selector);assert.ok(await js("document.querySelector('#image-view').open"));await click('#image-view button');
+   const cardText=await js(`document.querySelector('${selector}').closest('article').querySelector('h3').textContent`);
+   await click(selector);assert.ok(await js("document.querySelector('#post-detail').open"));
+   assert.equal(await js("document.querySelector('#post-detail-title').textContent"),cardText);
+   assert.match(await js("document.querySelector('#post-detail').innerText"),/아직 댓글이 없습니다/);
+   await click('#post-detail button');
   }
   await js("document.querySelector('.social-card').scrollIntoView()");await shot('feed-'+width);
   await click('[data-act=order-stock][data-i="2"]');
@@ -72,9 +76,21 @@ try{
   await js("document.querySelector('#stock-chart').scrollIntoView()");await shot('detail-'+width);
   assert.ok(await js("document.documentElement.scrollWidth<=innerWidth"));
   await click('[data-act=endTrade]');await ready("!!document.querySelector('[data-act=influence]')");
-  await click('[data-act=influence]');await ready("!!document.querySelector('[data-act=ackTip]')");
+  await click('[data-act=influence]');await ready("document.querySelectorAll('[data-act=readIntel]').length===3");
+  assert.ok(await js("!document.querySelector('[data-act=ackTip]')"));
+  const source=width===360?'paper':width===390?'chat':'forum';
+  await click('[data-act=readIntel][data-source="'+source+'"]');
+  assert.ok(await js("!!document.querySelector('.intel-"+source+"')"));
   assert.ok(await js("!document.querySelector('.social-grid')"));await shot('tip-'+width);
   await click('[data-act=ackTip]');await ready("document.querySelector('.session-bar').innerText.includes('R2')");
+  await click('[data-profile="0"]');
+  const archived='#feed-profile [data-post-account="0"][data-post-round="1"]';
+  const archivedTitle=await js(`document.querySelector('${archived}').closest('article').querySelector('h3').textContent`);
+  await click(archived);
+  assert.equal(await js("document.querySelector('#post-detail-title').textContent"),archivedTitle);
+  await click('#post-detail button');
+  assert.ok(await js("document.querySelector('#feed-profile').open"));
+  await click('#feed-profile form button');
   for(const kind of ['creator','recap']){
     await js(`(async()=>{const {createMarket}=await import('./engine.js');for(let i=0;i<150;i++){const g=createMarket(['검수']);if(g.broadcast.media.kind==='${kind}'){localStorage.setItem('signal-market-practice-v1',JSON.stringify(g));return}}throw Error('missing host')})()`);
     await send('Page.navigate',{url:base+'/stock/?mode=practice'});await ready("!!document.querySelector('[data-act=resume]')");await click('[data-act=resume]');

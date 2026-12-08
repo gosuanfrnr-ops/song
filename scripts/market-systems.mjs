@@ -56,7 +56,7 @@ for(const size of sizes){
         if(symbol!==null){
           const event=stockFeeds[symbol][channels[account]].find(record=>record.eventId===eventId);
           if(!event||event.direction!==direction||event.impact!==impact||event.scene!==post.scene||event.title!==title||
-             event.responses.join('|')!==postReplies(post,round).map(reply=>reply.text).join('|'))throw Error('Inconsistent stock event');
+             postReplies(post,round).length||event.responses[0]!==postReplies({...post,reactions:{compliments:1}},round)[0]?.text)throw Error('Inconsistent stock event');
           stockPosts++;
           observed.add(eventId+':'+account);
           if(seenRounds.slice(-3).some(ids=>ids.includes(eventId)))recentRepeats++;
@@ -81,12 +81,15 @@ for(const size of sizes){
       }
       const result=game.history.at(-1);
       moves.push(...result.changes.map(Math.abs));
-      const {trustSnapshot,tips}=result;
+      const {trustSnapshot,intel}=result;
+      const tips=intel?.tipPackets.flatMap(packet=>packet.tips);
       const previous=game.history.at(-2)?.trustSnapshot;
       const candidates=new Map(tipCandidates(trustSnapshot,previous,names).map(item=>[item.text,item]));
       const skip=[3,6,9].includes(round);
       if(skip!==!tips||game.phase!==(skip?'result':'tip'))throw Error('Wrong tip phase');
-      if(tips){
+      if(intel){
+        if(new Set(intel.tipPackets.map(packet=>packet.tips.join('|'))).size!==3)throw Error('Duplicate packets');
+        for(const {tips} of intel.tipPackets){
         if(tips.length!==intelLimit(size))throw Error('Wrong number of tips');
         const seen=new Set(), groups=new Set();
         for(const message of tips){
@@ -100,8 +103,9 @@ for(const size of sizes){
           tipCount++;
         }
       }
+      }
       if(skip)act(game,'next',{},rng);
-      else {playBots(game,rng);act(game,'ackTip',{},rng)}
+      else {playBots(game,rng);act(game,'readIntel',{source:'paper'},rng);act(game,'ackTip',{},rng)}
     }
   }
   moves.sort((a,b)=>a-b);

@@ -1,4 +1,4 @@
-﻿// Scene codes select whole cells of an inspected photo or illustration sheet.
+// Scene codes select whole cells of an inspected photo or illustration sheet.
 const sectors=['ndv','amr','sse','sme','nlp','kpp','tlm'];
 const sectorSubjects=[
  ['그래픽카드','조립용 장비 진열대','가속기 칩','열이 나는 그래픽카드','비어 있는 진열대','불량 그래픽카드'],
@@ -30,26 +30,52 @@ const sheets={
 function tile(file,cols,rows,index,alt){
  return {file,cols,rows,index,alt};
 }
-export function sceneImage(post){
+const authorPortrait={
+ '@차트언니':['insta-profile',1,1,0],
+ '@언박싱민지':['insta-reviews',3,3,0],
+ '@호가랑립밤':['insta-reviews',3,3,2],
+};
+export function instagramAvatar(handle){
+ return authorPortrait[handle]??authorPortrait['@차트언니'];
+}
+const stockIllustrations={
+ r0:'f2',r1:'f4',r2:'f0',r3:'f4',r4:'0',r5:'3',r6:'0',r7:'3',r8:'0',
+ e1:'f1',e2:'f4',e3:'1',e4:'f5',
+};
+const photoScenes=[
+ new Set(['2']),new Set(['1','2','3']),new Set(['2']),new Set(['1','2','3','4']),
+ new Set(['3','4','5']),new Set(['1','3','5']),new Set(['2']),
+];
+function instagramScene(code,symbol,handle){
+ if(Number.isInteger(symbol)){
+   if((code==='r0'&&handle==='@언박싱민지')||(code==='r2'&&handle==='@호가랑립밤'))return code;
+   // The archived payment-app story used a charging selfie cell. Use a device illustration.
+   if(symbol===2&&code==='e4')return '0';
+   return stockIllustrations[code]??code;
+ }
+ return {e0:'h0',e5:'h0',e6:'n1',e8:'h0'}[code]??code;
+}
+export function sceneImage(post,handle){
  const a=post.account,s=post.symbol;
  let code=post.scene;
  if(!code&&Number.isInteger(s))code=String((post.art?.variant??0)+(post.art?.tone==='downbeat'?3:0));
  if(!code)code=post.art?.meme!=null?'m'+post.art.meme:['e6','h1','n2','h3','m6','m3'][a];
+ if(a===0)code=instagramScene(code,s,handle);
  const prefix=code[0], cell=Number(code.slice(1));
  if(sheets[prefix]){
    const [file,cols,rows,subjects]=sheets[prefix];
    return tile(file,cols,rows,cell,subjects[cell]);
  }
  const forum=prefix==='f', col=forum?cell:Number(code);
- const row=forum?Number(a===5||a===1||a===2):[0,1,2,3,3,2][a];
+ const row=forum?Number(a===5||a===1||a===2):[photoScenes[s].has(code)?0:1,1,2,3,3,2][a];
  return tile('art/'+(forum?'forum-':'')+sectors[s],6,forum?2:4,row*6+col,(forum?forumSubjects:sectorSubjects)[s][col]);
 }
 
 // These captions are paired with the objects actually visible in the selected cell.
 const idleRows=[
- ['n0|운동 끝!|운동은 한 시간 했는데 운동화 끈 풀고 앉아 있는 시간이 제일 좋네요.|끝나고 앉는 순간이 제일 꿀이죠.',
+ ['h0|운동 끝나고 커피 한 잔|한 시간 걷고 집에 가는 길에 카페 들렀어요. 이제 좀 살 것 같네요.|끝나고 앉는 순간이 제일 꿀이죠.',
  'e6|창가 자리 났다|오랜만에 창가에 앉았어요. 한참 멍때리다 왔는데 오늘 찍은 사진은 이게 다예요.|그 자리에서는 시간 진짜 금방 가죠.',
- 'e0|간식 하나만 먹으려고 했는데|자리 잡자마자 빵부터 하나 집었어요. 결국 집에 가져갈 몫은 없어졌네요.|저도 포장한 건 집까지 잘 안 남아요.',
+ 'h0|커피만 마시고 간다더니|잠깐 들렀다가 친구랑 수다 떠느라 한 잔 더 시켰어요. 시간 보니 저녁이네요.|커피 한 잔으로 끝내기 어려운 날이 있죠.',
  'm7|산책이 그렇게 좋니|강아지가 집에 들어갈 생각이 없어요. 결국 동네 한 바퀴 더 돌았어요.|표정만 봐도 한 바퀴 더 가야겠네요.',
  'm8|새 집은 택배 상자|방석 옆에 두고 굳이 저 작은 상자에서 자요. 오늘은 그냥 안 버리기로 했어요.|고양이가 고르면 그게 침대죠.',
  'n1|비 그치길 기다리는 중|창밖만 멍하니 보다가 약속을 내일로 미뤘어요. 오늘은 집이 좋네요.|이런 날은 집에서 빗소리 듣는 게 좋아요.'],

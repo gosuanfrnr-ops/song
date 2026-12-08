@@ -15,19 +15,14 @@ export function postReplies(post,round){
   const {account,caption='',reactions={}}=post;
   const responses=post.responses??[];
   const readers=names[account];
-  const result=responses.map((text,i)=>({name:readers[(round+i)%readers.length],text}));
+  const result=[];
   const excerpt=caption.match(/^[^.!?。]+[.!?]?/u)?.[0]?.trim();
   if(!excerpt)return result;
   for(const [kind,copies] of Object.entries(reactions)){
-    if(!copies||!['compliments','praise','insults','negative','rumors'].includes(kind))continue;
+    if(!copies||!['compliments','praise','insults','negative'].includes(kind))continue;
     const supportive=kind==='compliments'||kind==='praise';
     const text=supportive?responses[0]??`“${excerpt}” ${remarks[account][0]}`:`“${excerpt}” ${remarks[account][1]}`;
-    const existing=result.find(reply=>reply.text===text&&!reply.kind);
-    if(existing){Object.assign(existing,{kind,copies});continue}
-    const context=post.title??post.voice??excerpt;
-    const line=kind==='rumors'?`‘${context}’ 건으로 이 계정 이야기가 돌던데, 글쓴이 입장은 들어봤어요?`:
-      text;
-    result.push({name:readers[(round+result.length)%readers.length],kind,copies,text:line});
+    result.push({name:readers[(round+result.length)%readers.length],kind,copies,text});
   }
   return result;
 }

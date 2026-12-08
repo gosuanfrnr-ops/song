@@ -461,11 +461,6 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
 .social-card.gallery .scene-photo,.social-card.ink .scene-photo {width:min(100%,300px);margin-inline:auto}
 .company-tag {display:inline-block;font-weight:bold;margin-right:.6em}
 .profile-entry {grid-template-columns:minmax(120px,42%) minmax(0,1fr)}
-#image-view {width:min(94vw,720px);border:0;background:#131c29;color:white;border-radius:14px;padding:12px}
-#image-view::backdrop {background:#03050bdc}
-#image-view form {text-align:right}#image-view figure {margin:8px 0}
-#image-view .zoom-photo {max-width:calc(75dvh * var(--scene-ratio));margin:auto}
-#image-view figcaption {padding:8px;text-align:center}
 .market-broadcast.media-creator,.market-broadcast.media-recap {display:flex;flex-direction:column;height:auto;min-height:0;background:#131a28;padding:0}
 .market-broadcast .media-portrait {position:relative;inset:auto;order:1;width:100%;aspect-ratio:16/9;background:url('./broadcast-hosts.webp') var(--presenter-x) var(--presenter-y)/300% 200% no-repeat}
 .market-broadcast .media-portrait::before,.market-broadcast .media-portrait::after {content:none}
@@ -485,3 +480,11 @@ summary { cursor:pointer; color:var(--text); font-weight:650 }
  .social-grid {grid-template-columns:1fr}.profile-entry{display:block}.profile-entry .scene-photo {max-width:min(100%,350px);margin:auto}
  .price-chart,.order-ticket {min-width:0}.order-batch button{min-height:44px}
 }
+.post-detail .detail-photo {width:min(100%,460px);margin:0 auto;cursor:default}
+.post-detail-copy {padding:0 16px 16px}
+.post-detail-copy h2 {margin-bottom:6px}
+.post-detail-copy .empty-comments {color:var(--profile-muted);font-size:.9rem}
+.post-detail .profile-header {position:sticky;top:0;z-index:1}
+.post-detail .profile-header button {min-height:44px}
+.scene-photo {cursor:pointer}
+.intel-panel .intel-readout {margin-block:10px}

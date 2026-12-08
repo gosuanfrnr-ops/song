@@ -6,6 +6,10 @@ import {createTips, createIntel, intelLimit, tipCandidates} from '../public/stoc
 
 const steady=()=>.5;
 const action=(game,name,data={},rng=steady)=>marketAction(game,0,{action:name,phase:game.phase,round:game.round,...data},rng);
+const advance=(game,rng=steady)=>{
+  if(game.phase==='tip')action(game,'readIntel',{source:'paper'},rng);
+  action(game,game.phase==='tip'?'ackTip':'next',{},rng);
+};
 const muted=(game)=>{
   game.broadcast={symbol:null,title:'생활 소식',direction:0,impact:0};
   game.posts=accounts.map((_,account)=>({account,symbol:null,direction:0,impact:0,roll:.5}));
@@ -79,12 +83,13 @@ test('permanent influence cracks are queued once, reset next round, and redact o
   assert.deepEqual(game.pendingCracks,{0:'upper',1:'lower'});
   assert.equal(game.history[0].posts[0].deleted,undefined);
   const marks=game.history.map(report=>report.prices.slice());
-  action(game,game.phase==='tip'?'ackTip':'next',{},()=>.95);
+  advance(game,()=>.95);
   assert.deepEqual(game.pendingCracks,{});
   assert.equal(game.influences[0]+game.trusts[0],70);
   assert.equal(game.influences[1]+game.trusts[1],40);
   assert.deepEqual(marketView(game,0).owners,owners);
-  assert.ok(game.posts[0].comments.some(comment=>/말투|계정 넘겼나|주인/.test(comment.text)));
+  assert.equal(game.posts[0].comments,undefined);
+  assert.match(game.posts[0].caption,/말투/);
   assert.doesNotMatch(game.posts[0].caption,/판매|팔았다/);
   assert.match(game.posts[1].caption,/에스엠파이어|아모르블룸|후기|계정 공지|이야기/);
   assert.deepEqual(game.history.map(report=>report.prices),marks);
@@ -109,7 +114,7 @@ test('temporary overlays, 0% and 100% do not crack, and overlay and direct quote
     assert.deepEqual(game.pendingCracks,{});
     assert.equal(game.influences[0],base);
     assert.equal(marketView(game,0).broadcast.cause.delta,undefined);
-    action(game,game.phase==='tip'?'ackTip':'next',{},steady);
+    advance(game);
     assert.equal(game.broadcast.cause,undefined);
   }
   const base=createMarket(['Test'],steady);
@@ -216,10 +221,13 @@ test('private tip packets use the same post-action trust with equal structure an
   settle(game,actions);
   assert.equal(game.history[0].trustSnapshot[0],before[0]+3);
   assert.equal(game.history[0].trustSnapshot[1],before[1]-2);
-  assert.ok(game.history[0].tips.every(t=>tipCandidates(game.trusts,undefined,names).some(c=>c.text===t)));
+  const {tipPackets}=game.history[0].intel;
+  assert.ok(tipPackets.flatMap(packet=>packet.tips).every(t=>tipCandidates(game.trusts,undefined,names).some(c=>c.text===t)));
   assert.equal(marketView(game,0).history[0].trustSnapshot,undefined);
   assert.equal(marketView(game,0).history[0].tipPackets,undefined);
-  assert.deepEqual(marketView(game,0).history[0].tips,game.history[0].tips);
+  assert.equal(marketView(game,0).history[0].intel,undefined);
+  action(game,'readIntel',{source:'paper'});
+  assert.deepEqual(marketView(game,0).history[0].intel.tips,tipPackets[0].tips);
 });
 
 test('average cost uses additions and proportional remaining cost after sales',()=>{
@@ -230,7 +238,7 @@ test('average cost uses additions and proportional remaining cost after sales',(
     action(game,'trade',{orders});
     finishTrading(game);
     action(game,'influence',{actions:emptyActions()});
-    action(game,game.phase==='tip'?'ackTip':'next');
+    advance(game);
   };
   trade(2);
   game.prices[0]=150_000;

@@ -1,9 +1,9 @@
-import {idlePosts} from './feed-scenes.js?v=market-integrated';
-import {editorial,neutralEditorial} from './editorial.js?v=market-integrated';
-import {createBroadcast,publicBroadcast} from './market-media.js?v=market-integrated';
-import {createTips,intelLimit,intelSources} from './market-tips.js?v=shared-tips';
+import {idlePosts} from './feed-scenes.js?v=market-followup';
+import {editorial,neutralEditorial} from './editorial.js?v=market-followup';
+import {createBroadcast,publicBroadcast} from './market-media.js?v=market-followup';
+import {createIntel,intelLimit,intelSources} from './market-tips.js?v=market-followup';
 export {intelSources} from './market-tips.js?v=intel-choice';
-import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=market-integrated';
+import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=market-followup';
 
 export const stocks = [
   {symbol:'NDV', name:'엔디비움', industry:'AI 반도체', price:140_000},
@@ -308,7 +308,7 @@ export function marketReaction(influence, strength, rng=Math.random){
 const openPost=({symbol,title,account,voice,caption,direction,artVariant,genericArt,scene,responses,eventId,accountTrend,meme,comments})=>({
   symbol,title,account,voice,caption,
   ...(scene?{scene}:{}),...(eventId?{eventId}:{}),...(responses?{responses:[...responses]}:{}),
-  ...(comments?.length?{comments:clone(comments)}:{}),
+  ...(comments?.some(comment=>comment.trend)?{comments:clone(comments.filter(comment=>comment.trend))}:{}),
   ...(accountTrend?{accountTrend}:{}),
   ...(Number.isInteger(artVariant)?{art:{tone:direction===0?'idle':direction>0?'upbeat':'downbeat',variant:artVariant,
     ...(genericArt?{generic:true}:{}),
@@ -447,14 +447,12 @@ function settle(game, rng) {
   }
   const changes=game.prices.map((price,i)=>Number(((price/before[i]-1)*100).toFixed(1)));
   const showTip=!snapshotRounds.includes(game.round);
-  const packet=showTip?createTips(game.trusts,game.history,game.owners.map(o=>o.handle),rng).tipPackets[0]:null;
-  const count=intelLimit(game.players.length);
-  const slots=Array.from({length:count},(_,i)=>(game.round-1+i)%3);
+  const intel=showTip?createIntel(game.round,game.trusts,game.history,game.owners.map(o=>o.handle),game.players.length,rng):null;
   game.history.push({round:game.round,before:[...before],prices:[...game.prices],changes,
     posts:game.posts.map(post=>({...openPost(post),marketSignal:post.marketSignal,reactions:reactions[post.account]})),
     ...(accountEvents?.length?{accountEvents}:{}),replays,
     trustSnapshot:[...game.trusts],
-    ...(packet?{tips:slots.map(i=>packet.tips[i]),tipKeys:slots.map(i=>packet.keys[i])}:{}),
+    ...(intel?{intel,intelChoices:game.players.map(()=>null)}:{}),
     ...(snapshotRounds.includes(game.round)?{influenceSnapshot:{sgj:game.outletInfluences[0],cyc:game.outletInfluences[1],social:[...game.influences]}}:{}),
   });
   game.phase=showTip?'tip':'result';
@@ -499,8 +497,12 @@ export function marketAction(game, index, input, rng = Math.random) {
       prepareNetwork(game,rng);
       game.phase='action';
     }
+  }else if(input.action==='readIntel'){
+    require(game.phase==='tip'&&!player.tipRead&&!player.intelSource&&intelSources.some(source=>source.id===input.source),'정보를 확인할 곳을 선택하세요.');
+    player.intelSource=input.source;
+    game.history.at(-1).intelChoices[index]=input.source;
   }else if(input.action==='ackTip'){
-    require(game.phase==='tip'&&!player.tipRead,'이미 확인했거나 제보 단계가 아닙니다.');
+    require(game.phase==='tip'&&!player.tipRead&&player.intelSource,'이미 확인했거나 제보 단계가 아닙니다.');
     player.tipRead=true;
     if(game.players.every(p=>p.tipRead)){
       if(game.round===(game.total??totalRounds))game.phase='end';
@@ -544,6 +546,14 @@ function selectedIntel(intel,source){
 function migrateIntel(game){
   if(game.phase==='intel')game.phase='action';
   delete game.intel;
+  if(game.phase!=='tip')return;
+  const report=game.history.at(-1);
+  if(!report||report.round!==game.round||report.intel)return;
+  const values=report.trustSnapshot??game.trusts;
+  let seed=values.reduce((sum,value)=>Math.imul(sum^value,16777619),game.round);
+  const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  report.intel=createIntel(game.round,values,game.history.slice(0,-1),game.owners.map(o=>o.handle),game.players.length,rng);
+  report.intelChoices=game.players.map(p=>p.intelSource??null);
 }
 
 export function marketView(game,index){
@@ -557,7 +567,10 @@ export function marketView(game,index){
     ...clone(record),
     ...(!snapshotRounds.includes(record.round)&&(tipPackets?.[index]?.tips||tips)?{tips:clone(tipPackets?.[index]?.tips??tips)}:{}),
     ...(!snapshotRounds.includes(record.round)&&intelChoices?.[index]?{intel:selectedIntel(intel,intelChoices[index])}:{}),
-    ...(posts?{posts:posts.map(({marketSignal,...post})=>clone(post))}:{}),
+    ...(posts?{posts:posts.map(({marketSignal,comments,...post})=>{
+      const replays=comments?.filter(comment=>comment.trend);
+      return clone({...post,...(replays?.length?{comments:replays}:{})});
+    })}:{}),
     ...(replays?{replays:replays.flatMap(replay=>{
       const surviving=replay.posts.filter(post=>!removed.has(`${post.round}:${replay.account}`));
       return surviving.length?[{...replay,posts:clone(surviving)}]:[];
@@ -568,7 +581,7 @@ export function marketView(game,index){
     prices:[...game.prices],history,
     broadcast:publicBroadcast(game.broadcast),
     posts:game.posts.map(openPost),
-    intel:null,
+    intel:game.phase==='tip'?{limit:intelLimit(game.players.length),...selectedIntel(game.history.at(-1)?.intel,player?.intelSource)}:null,
     accountEvents:(game.accountEvents??[]).map(openAccountEvent),
     influenceReveal:revealInfluence(game),
     owners:settings.owners.map(owner=>owner.handle),
@@ -604,6 +617,7 @@ export function playBots(game,rng=Math.random){
     if(phase==='trade'&&!player.tradeDone){
       marketAction(game,i,{...meta,action:'endTrade'},rng);
     }else if(phase==='tip'&&!player.tipRead){
+      if(!player.intelSource)marketAction(game,i,{...meta,action:'readIntel',source:intelSources[i%intelSources.length].id},rng);
       marketAction(game,i,{...meta,action:'ackTip'},rng);
     }else if(phase==='action'&&!player.action){
       const actions=emptyActions();

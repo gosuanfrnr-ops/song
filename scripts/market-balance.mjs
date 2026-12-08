@@ -50,7 +50,7 @@ function match(seed,size,variant) {
       spent+=points;
     }
     act(game,0,'influence',{actions},rngFor(seed*13+round*1511));
-    if(game.phase==='tip'){playBots(game,rng);act(game,0,'ackTip',{},rng)}
+    if(game.phase==='tip'){playBots(game,rng);act(game,0,'readIntel',{source:'paper'},rng);act(game,0,'ackTip',{},rng)}
     else if(round<rounds)act(game,0,'next',{},rngFor(seed*31+round*12391));
   }
   const result=marketView(game,0);

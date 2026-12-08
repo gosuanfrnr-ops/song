@@ -5,7 +5,7 @@ import {createContext,runInContext} from 'node:vm';
 import worker,{GameRoom} from '../src/index.js';
 import * as market from '../public/stock/engine.js';
 import {editorial,neutralEditorial} from '../public/stock/editorial.js';
-import {sceneImage,idlePosts} from '../public/stock/feed-scenes.js';
+import {sceneImage,idlePosts,instagramAvatar} from '../public/stock/feed-scenes.js';
 import {postReplies} from '../public/stock/replies.js';
 
 const {accounts,stocks,createMarket,changeTrust,emptyOrders,emptyActions,marketAction,marketView,playBots,marketReaction,totalRounds,priceMoveLimit}=market;
@@ -14,7 +14,10 @@ function finishTrading(game,rng){
   game.players.forEach((player,i)=>{if(!player.tradeDone)step(game,i,'endTrade',{},rng);});
 }
 function advance(game,rng){
-  if(game.phase==='tip')game.players.map((p,i)=>p.tipRead?-1:i).filter(i=>i>=0).forEach(i=>step(game,i,'ackTip',{},rng));
+  if(game.phase==='tip')game.players.map((p,i)=>p.tipRead?-1:i).filter(i=>i>=0).forEach(i=>{
+    if(!game.players[i].intelSource)step(game,i,'readIntel',{source:'paper'},rng);
+    step(game,i,'ackTip',{},rng);
+  });
   else step(game,0,'next',{},rng);
 }
 const seed=()=>{
@@ -245,7 +248,9 @@ test('settled posts keep aggregated reactions and fictional comments in each pla
   const report=marketView(game,1).history.at(-1).posts[3];
   assert.deepEqual(report.reactions,{compliments:1,likes:3,reposts:1,insults:2,rumors:1,reports:1,praise:0,dislikes:0,negative:0});
   const replies=postReplies(report,1);
-  for(const kind of ['rumors','insults','compliments'])assert.equal(replies.find(reply=>reply.kind===kind).copies,report.reactions[kind]);
+  assert.equal(replies.length,2);
+  assert.deepEqual(postReplies({...report,reactions:{likes:2,reposts:2,reports:1}},1),[]);
+  for(const kind of ['insults','compliments'])assert.equal(replies.find(reply=>reply.kind===kind).copies,report.reactions[kind]);
 });
 
 test('all stock and idle stories resolve to an image and their own discussion',()=>{
@@ -256,12 +261,19 @@ test('all stock and idle stories resolve to an image and their own discussion',(
         const post={...record,caption:record.body,account,symbol:record.eventId.startsWith('idle')?null:symbol};
         const image=sceneImage(post);
         assert.ok(image.alt&&image.index>=0&&image.index<image.cols*image.rows);
-        assert.deepEqual(postReplies(post,1).map(reply=>reply.text),record.responses);
+        assert.deepEqual(postReplies(post,1),[]);
+        assert.equal(postReplies({...post,reactions:{compliments:1}},1)[0].text,record.responses[0]);
         unique.add(record.body);
       }
     }
   }
   assert.equal(unique.size,372);
+  const handles=['@차트언니','@언박싱민지','@호가랑립밤'];
+  assert.equal(new Set(handles.map(handle=>instagramAvatar(handle).join('/'))).size,3);
+  for(const handle of handles){
+    assert.notEqual(sceneImage({account:0,symbol:0,scene:'r1'},handle).file,'insta-reviews');
+    assert.notEqual(sceneImage({account:0,symbol:6,scene:'e4'},handle).file,'insta-everyday');
+  }
 });
 
 test('a match keeps its sampled broadcasters and owners, with other seeds picking another cast',()=>{
@@ -414,18 +426,34 @@ for(const size of [1,10])test(`online market runs 12 rounds for ${size} seat(s) 
     const skip=[3,6,9].includes(round);
     const report=results.history.at(-1);
     if(skip){
-      assert.equal(results.phase,'result');assert.equal(report.tips,undefined);
+      assert.equal(results.phase,'result');assert.equal(report.tips,undefined);assert.equal(report.intel,undefined);
       assert.equal(results.influenceReveal.round,round);
       await go(host.key,'next',round,'result');
     }else{
-      assert.equal(results.phase,'tip');assert.equal(report.tips.length,size>=7?1:3);
-      for(const key of keys){
+      assert.equal(results.phase,'tip');
+      assert.equal(report.intel,undefined);
+      assert.deepEqual(results.intel,{limit:size>=7?1:3});
+      await api(path+'/action',{key:keys[0],input:{round,phase:'tip',action:'ackTip'},status:400});
+      const sources=['paper','chat','forum'];
+      const packets=new Map();
+      for(const [i,key] of keys.entries()){
+        const source=sources[i%sources.length];
+        const picked=await go(key,'readIntel',round,'tip',{source});
+        assert.equal(picked.intel.source,source);
+        assert.equal(picked.intel.tips.length,size>=7?1:3);
+        if(packets.has(source))assert.deepEqual(packets.get(source),picked.intel.tips);
+        packets.set(source,picked.intel.tips);
         const rejoined=await view(key);
-        assert.deepEqual(rejoined.history.at(-1).tips,report.tips);
+        assert.deepEqual(rejoined.intel,picked.intel);
         assert.equal(rejoined.history.length,round);
         await api(path+'/action',{key,input:{round,phase:'tip',action:'influence',actions:emptyActions()},status:400});
-        await go(key,'ackTip',round,'tip');
+        const confirmed=await go(key,'ackTip',round,'tip');
+        if(i<keys.length-1){
+          assert.equal(confirmed.phase,'tip');
+          assert.equal((await view(key)).players[i].ready,true);
+        }
       }
+      assert.equal(new Set([...packets.values()].map(tips=>tips.join('|'))).size,packets.size);
     }
   }
   assert.equal((await view(host.key)).ranking.length,size);
@@ -439,9 +467,9 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   const estimate={}, stage={};
   const app={addEventListener(event,handler){handlers[event]=handler},querySelector(selector){return ({'#price-plot':canvas,'#order-estimate':estimate,'#order-stage':stage})[selector]??null}};
   const profile={close(){this.open=false},showModal(){this.open=true},addEventListener(event,handler){this[event]=handler}};
-  const context=createContext({...market,postReplies,sceneImage,URL,getComputedStyle:()=>({color:'#9ecaff'}),createMarket:names=>createMarket(names,()=>.55),
+  const context=createContext({...market,postReplies,sceneImage,instagramAvatar,URL,getComputedStyle:()=>({color:'#9ecaff'}),createMarket:names=>createMarket(names,()=>.55),
     location:new URL('https://game.test/stock/?mode=practice'),
-    document:{querySelector:selector=>selector==='#market'?app:profile},localStorage:{getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)},
+    document:{querySelector:selector=>selector==='#market'?app:selector==='#feed-profile'?profile:null},localStorage:{getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)},
     FormData:class{constructor(fields){this.fields=fields}get(name){return this.fields[name]}},
   });
   runInContext(code,context);
@@ -449,7 +477,7 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await handlers.submit({target:{dataset:{form:'practice'},name:'나',size:'4'},preventDefault(){}});
   assert.match(app.innerHTML,/SGJ/);
   const thumbnail=post=>runInContext(`postThumbnail(${JSON.stringify({account:0,...post})})`,context);
-  assert.match(thumbnail({symbol:0,scene:'0'}),/data-zoom.*art\/ndv/);
+  assert.match(thumbnail({symbol:0,scene:'0'}),/data-post-account.*art\/ndv/);
   assert.match(thumbnail({symbol:null,scene:'n1'}),/neutral\.jpg/);
   const sections=['class="market-broadcast','class="social-section"','id="trade-desk"','id="stock-chart"'];
   const positions=sections.map(section=>app.innerHTML.indexOf(section));
@@ -519,6 +547,8 @@ test('practice UI opens the news, confirms a trade and spends the action gauge',
   await click('influence');
   assert.match(app.innerHTML,/TURN 04 · R1/);
   assert.doesNotMatch(app.innerHTML,/종목 시세|남은 네티즌력/);
+  await click('readIntel',{source:'chat'});
+  assert.match(app.innerHTML,/장 끝나고 수다방/);
   await click('ackTip');
   assert.match(app.innerHTML,/평균 매입가<\/dt><dd>65,000원/);
   handlers.change({target:{id:'chart-round',value:'0'}});
