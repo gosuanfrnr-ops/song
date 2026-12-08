@@ -1,9 +1,9 @@
 import {idlePosts} from './feed-scenes.js?v=market-followup';
 import {editorial,neutralEditorial} from './editorial.js?v=market-followup';
-import {createBroadcast,publicBroadcast} from './market-media.js?v=market-followup';
+import {createBroadcast,publicBroadcast} from './market-media.js?v=trust-balance';
 import {createIntel,intelLimit,intelSources} from './market-tips.js?v=market-followup';
 export {intelSources} from './market-tips.js?v=intel-choice';
-import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=market-followup';
+import {runCracks,splitStats,updatedCaption} from './market-cracks.js?v=trust-balance';
 
 export const stocks = [
   {symbol:'NDV', name:'엔디비움', industry:'AI 반도체', price:140_000},
@@ -132,7 +132,8 @@ export const actionCost = matrix => matrix.reduce((sum,row) =>
   sum+gesturesFor(row).reduce((n,gesture,i)=>n+row[i]*gesture.cost,0),0);
 
 export function changeTrust(value, delta) {
-  return bounded(value+delta,0,100);
+  const rebound=value<=10?2:value>=90?-2:0;
+  return bounded(value+delta+rebound,0,100);
 }
 
 function story(game,symbol,channel,direction,rng){
@@ -239,7 +240,7 @@ function startRound(game, rng) {
 
 export function createMarket(names, rng = Math.random) {
   require(Array.isArray(names)&&integer(names.length,1,10),'참가 인원은 1~10명입니다.');
-  const stats=accounts.map(()=>splitStats(50,rng));
+  const stats=accounts.map(()=>splitStats(50,rng,15));
   const game = {
     round:1,total:totalRounds,phase:'trade',priceScale:moneyScale,prices:stocks.map(stock=>stock.price),history:[],
     trusts:stats.map(({trust})=>trust),influences:stats.map(({influence})=>influence),

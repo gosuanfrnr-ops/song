@@ -1,7 +1,7 @@
 import {
   stocks, accounts, gestures, totalRounds, startCash, influencePerRound, intelSources,
   createMarket, marketView, marketAction, playBots, tradeQuote, emptyOrders, emptyActions, actionCost,
-} from './engine.js?v=mobile-feed-grid';
+} from './engine.js?v=trust-balance';
 import {sceneImage,instagramAvatar,sceneFrame} from './feed-scenes.js?v=trade-list';
 import {postReplies} from './replies.js?v=mobile-feed-grid';
 
@@ -44,7 +44,7 @@ function primer(){
   return `<div class="rule-note"><details><summary>게임 규칙</summary>
     <p>미디어를 보고 주문하세요. 거래 턴 안에서 여러 번 체결할 수 있습니다. 모두 거래를 종료하면 네티즌력을 배분합니다. 정산 뒤 신문, 단톡방, 커뮤니티 중 한 곳의 단서를 확인합니다. 3·6·9라운드에는 영향력이 공개됩니다.</p>
     <p>SGJ와 CYC의 기본 영향력은 각각 15~50%입니다. 언론과 유튜버의 신뢰도는 100%입니다. 계정 특수 보도는 그 라운드의 영향력에만 반영됩니다.</p>
-    <p>일반 SNS의 영향력과 신뢰도는 합계 50%로 시작합니다. 종목 글에 시장이 반응할 확률은 유효 영향력이 정하고, 신뢰도는 미디어의 계정 보도와 제보에 쓰입니다. 차트는 라운드 정산이 끝나면 갱신됩니다.</p>
+    <p>일반 SNS는 영향력과 신뢰도를 각각 15~35%, 합계 50%로 시작합니다. 종목 글에 시장이 반응할 확률은 유효 영향력이 정하고, 신뢰도는 미디어의 계정 보도와 제보에 쓰입니다. 신뢰도가 10% 이하면 정산에 +2%p, 90% 이상이면 −2%p의 자연 복귀가 적용됩니다. 차트는 라운드 정산이 끝나면 갱신됩니다.</p>
     <p>기본 영향력이 100%를 넘거나 0% 아래로 내려가면 다음 라운드에 계정 활동이 바뀝니다.</p>
     <p>1라운드는 종목 소식과 잡담으로 시작합니다. 2라운드부터 SNS에 영향력+와 영향력- 소식이 각각 10% 비율로 섞입니다.</p>
     <p>영향력이 바뀌면 과거 종목 글 최대 3개의 효과가 달라집니다. 영향력이 오르면 원래의 호재나 악재가 세지고, 내리면 약해집니다. 오래된 글의 영향은 작고 삭제된 글은 제외됩니다.</p>

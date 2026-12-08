@@ -17,8 +17,8 @@ const apologies=[
 ];
 
 
-function resetStats(total,rng){
-  const influence=1+Math.floor(rng()*(total-1));
+function resetStats(total,rng,minimum=1){
+  const influence=minimum+Math.floor(rng()*(total-2*minimum+1));
   return {influence,trust:total-influence};
 }
 

@@ -28,8 +28,13 @@ const seed=()=>{
 test('market has independent stocks and audience reactions are based on influence',()=>{
   assert.equal(stocks.length,7);
   assert.equal(accounts.length,6);
-  assert.equal(changeTrust(99,2),100);
-  assert.equal(changeTrust(99,1),100);
+  assert.equal(changeTrust(99,3),100);
+  assert.equal(changeTrust(100,0),98);
+  assert.equal(changeTrust(90,0),88);
+  assert.equal(changeTrust(89,0),89);
+  assert.equal(changeTrust(11,0),11);
+  assert.equal(changeTrust(10,0),12);
+  assert.equal(changeTrust(0,0),2);
   assert.equal(changeTrust(2,-20),0);
   const rng=()=>.5,game=createMarket(['나'],rng);
   assert.ok(stocks.some(stock=>stock.name==='아모르블룸'));
@@ -75,7 +80,7 @@ test('cash, removal of trust orders, independent influence and round budgets are
   step(game,0,'influence',{actions},rng);
   step(game,1,'influence',{actions:emptyActions()},rng);
   assert.equal(game.trusts[0],51);
-  assert.equal(game.trusts[1],99);
+  assert.equal(game.trusts[1],97);
   assert.deepEqual(game.influences.slice(0,3),[42,43,37]);
   advance(game,rng);
   assert.equal(game.players[0].gauge,10);
@@ -286,10 +291,12 @@ test('a match keeps its sampled broadcasters and owners, with other seeds pickin
   assert.deepEqual(one.outletInfluences,[15,15]);
   assert.deepEqual(other.outletInfluences,[50,50]);
   assert.notDeepEqual(initial.owners,marketView(other,0).owners);
-  assert.deepEqual(one.influences,accounts.map(()=>1));
-  assert.deepEqual(other.influences,accounts.map(()=>49));
+  assert.deepEqual(one.influences,accounts.map(()=>15));
+  assert.deepEqual(one.trusts,accounts.map(()=>35));
+  assert.deepEqual(other.influences,accounts.map(()=>35));
+  assert.deepEqual(other.trusts,accounts.map(()=>15));
   const mixed=createMarket(['A'],seed());
-  assert.ok(mixed.influences.every((value,i)=>mixed.trusts[i]+value===50));
+  assert.ok(mixed.influences.every((value,i)=>value>=15&&value<=35&&mixed.trusts[i]+value===50));
   assert.ok(new Set(mixed.influences).size>1);
   assert.equal(initial.influenceReveal,null);
   step(one,0,'trade',{orders:emptyOrders()},()=>.5);

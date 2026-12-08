@@ -137,6 +137,12 @@ test('temporary overlays, 0% and 100% do not crack, and overlay and direct quote
 test('exposure trends follow credibility, only accumulated directional change qualifies for TV, and exposure resets momentum',()=>{
   assert.ok(specialProfile(80)[0].weight>specialProfile(20)[0].weight);
   assert.ok(specialProfile(80)[1].weight<specialProfile(20)[1].weight);
+  const badShare=trust=>{
+    const [good,bad]=specialProfile(trust);
+    return bad.weight/(good.weight+bad.weight);
+  };
+  assert.ok(badShare(50)>.18&&badShare(50)<.20);
+  assert.ok(badShare(30)>badShare(50)&&badShare(50)>badShare(70));
   assert.ok(strongThreshold(80,1)<strongThreshold(20,1));
   assert.ok(strongThreshold(80,-1)>strongThreshold(20,-1));
   const ordinary={symbol:0,body:'기업 공시',direction:1,impact:10};

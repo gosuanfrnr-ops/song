@@ -1,6 +1,7 @@
-﻿export const mediaBalance={
+export const mediaBalance={
   eventCap:.22, eventBase:.042, eventScale:.08, targetCooldown:3, gap:1,
   lowTrustBias:.58, highTrustBias:.65,
+  badBiasLimit:36, badBiasTaperStart:30, badBiasTaperEnd:70,
   strongThreshold:14, strongMin:8, strongMax:26, trustBias:.20,
   weakMin:5, weakMax:9, strongMinDelta:11, strongMaxDelta:20,
 };
@@ -38,12 +39,20 @@ const hosts=[
 const pick=(items,rng)=>items[Math.floor(rng()*items.length)];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
+function negativeWeight(trust,soften=true){
+  const {badBiasLimit,badBiasTaperStart,badBiasTaperEnd,lowTrustBias}=mediaBalance;
+  const taper=soften&&trust>badBiasTaperStart;
+  const distance=taper
+    ?(badBiasLimit-badBiasTaperStart)*(badBiasTaperEnd-trust)/(badBiasTaperEnd-badBiasTaperStart)
+    :badBiasLimit-trust;
+  return .024+Math.max(0,distance/210)*lowTrustBias*5;
+}
+
 export function specialProfile(trust){
   const good=(trust/100)**1.35*mediaBalance.highTrustBias;
-  const bad=Math.max(0,(36-trust)/210)*mediaBalance.lowTrustBias*5;
   return [
     {sign:1,weight:.024+good},
-    {sign:-1,weight:.024+bad},
+    {sign:-1,weight:negativeWeight(trust)},
   ];
 }
 
@@ -62,7 +71,9 @@ function chooseSpecial(game,rng){
     return specialProfile(trust).map(option=>({...option,account,trust,momentum}));
   });
   const total=options.reduce((sum,option)=>sum+option.weight,0);
-  if(!total||rng()>=Math.min(b.eventCap,b.eventBase+total*b.eventScale))return null;
+  // Keep the chance of a broadcast separate from the adjusted choice of target and direction.
+  const frequencyWeight=options.reduce((sum,option)=>sum+(option.sign<0?negativeWeight(option.trust,false):option.weight),0);
+  if(!total||rng()>=Math.min(b.eventCap,b.eventBase+frequencyWeight*b.eventScale))return null;
   let draw=rng()*total;
   return options.find(option=>(draw-=option.weight)<0)??options.at(-1);
 }
